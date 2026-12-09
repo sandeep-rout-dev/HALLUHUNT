@@ -167,21 +167,71 @@ def summary(groups: list[QuestionGroup]) -> list[Issue]:
 
 
 # ---------------------------------------------------------------- broken links
+#
+# Wikipedia pages are checked through the MediaWiki API, 50 titles per request,
+# which is faster, gentler on their servers and not blocked like page fetches.
+# Other URLs get one HEAD (or tiny GET) each. Only "the page is gone" (404/410,
+# or a missing Wikipedia title) is an error; timeouts and 403s are warnings,
+# because many .gov.in sites refuse traffic from outside India or from scripts.
 
-async def _probe(client, url: str) -> str | None:
-    """Return an error string, or None if the URL answers with a non-error status."""
+def user_agent() -> str:
+    """Wikimedia's robot policy asks for contact info (a project URL or email) in the User-Agent.
+    We never invent one: set HALLUHUNT_CONTACT, e.g. to your repository URL, to enable Wikipedia checks."""
+    import os
+
+    contact = os.environ.get("HALLUHUNT_CONTACT", "").strip()
+    return f"halluhunt-dataset-checker/0.1 ({contact or 'link check'})"
+
+
+CONTACT_HINT = "set HALLUHUNT_CONTACT to your repo URL; Wikipedia requires contact info in the User-Agent"
+_WIKI = re.compile(r"^https?://([a-z\-]+)\.wikipedia\.org/wiki/(.+)$")
+
+
+def wiki_title(url: str) -> tuple[str, str] | None:
+    """('en', 'Sri Vijaya Puram') for a Wikipedia article URL, else None."""
+    from urllib.parse import unquote
+
+    m = _WIKI.match(url)
+    if not m:
+        return None
+    return m.group(1), unquote(m.group(2)).split("#")[0].replace("_", " ")
+
+
+async def _wiki_missing(client, lang: str, titles: list[str]) -> dict[str, str]:
+    """Return {title: problem} for titles that are missing or invalid."""
+    problems: dict[str, str] = {}
+    for i in range(0, len(titles), 50):
+        batch = titles[i : i + 50]
+        resp = await client.get(f"https://{lang}.wikipedia.org/w/api.php", params={
+            "action": "query", "format": "json", "formatversion": "2", "redirects": "1", "titles": "|".join(batch)})
+        resp.raise_for_status()
+        q = resp.json().get("query", {})
+        rename = {n["from"]: n["to"] for n in q.get("normalized", [])}
+        redirect = {r["from"]: r["to"] for r in q.get("redirects", [])}
+        status = {p["title"]: ("missing" if p.get("missing") else "invalid" if p.get("invalid") else "") for p in q.get("pages", [])}
+        for t in batch:
+            final = redirect.get(rename.get(t, t), rename.get(t, t))
+            if status.get(final):
+                problems[t] = f"Wikipedia page {status[final]}"
+    return problems
+
+
+async def _probe(client, url: str) -> tuple[str, str] | None:
+    """Return (level, problem) or None if the URL looks fine."""
     try:
         resp = await client.head(url)
-        if resp.status_code in (403, 405, 501):  # Some servers refuse HEAD; try a small GET.
+        if resp.status_code in (403, 405, 501):  # Some servers refuse HEAD; try a tiny GET.
             resp = await client.get(url, headers={"Range": "bytes=0-0"})
+        if resp.status_code in (404, 410):
+            return "error", f"HTTP {resp.status_code}"
         if resp.status_code >= 400:
-            return f"HTTP {resp.status_code}"
-    except Exception as exc:  # noqa: BLE001 - any network failure is a broken link here
-        return type(exc).__name__
+            return "warn", f"HTTP {resp.status_code} (blocked or server error; open it in a browser)"
+    except Exception as exc:  # noqa: BLE001
+        return "warn", f"{type(exc).__name__} (unreachable from this network; open it in a browser)"
     return None
 
 
-async def check_links_async(groups: list[QuestionGroup], concurrency: int = 8) -> list[Issue]:
+async def check_links_async(groups: list[QuestionGroup], concurrency: int = 6) -> list[Issue]:
     import httpx
 
     by_url: dict[str, list[str]] = defaultdict(list)
@@ -189,19 +239,39 @@ async def check_links_async(groups: list[QuestionGroup], concurrency: int = 8) -
         for s in g.sources:
             by_url[s.url].append(g.id)
 
-    sem = asyncio.Semaphore(concurrency)
-    headers = {"User-Agent": "halluhunt-dataset-checker/0.1 (link check; one request per URL)"}
-    async with httpx.AsyncClient(follow_redirects=True, timeout=15, headers=headers) as client:
+    wiki: dict[str, dict[str, str]] = defaultdict(dict)  # lang -> {title: url}
+    other: list[str] = []
+    for url in by_url:
+        wt = wiki_title(url)
+        if wt:
+            wiki[wt[0]][wt[1]] = url
+        else:
+            other.append(url)
 
-        async def one(url: str) -> tuple[str, str | None]:
+    results: list[tuple[str, str, str]] = []  # (url, level, problem)
+    sem = asyncio.Semaphore(concurrency)
+    async with httpx.AsyncClient(follow_redirects=True, timeout=20, headers={"User-Agent": user_agent()}) as client:
+        for lang, titles in wiki.items():
+            try:
+                for title, problem in (await _wiki_missing(client, lang, sorted(titles))).items():
+                    results.append((titles[title], "error", problem))
+            except httpx.HTTPStatusError as exc:
+                why = CONTACT_HINT if exc.response.status_code == 403 else f"HTTP {exc.response.status_code}"
+                results += [(u, "warn", f"Wikipedia API refused ({why})") for u in titles.values()]
+            except Exception as exc:  # noqa: BLE001
+                results += [(u, "warn", f"Wikipedia API unreachable ({type(exc).__name__})") for u in titles.values()]
+
+        async def one(url: str):
             async with sem:
                 return url, await _probe(client, url)
 
-        results = await asyncio.gather(*(one(u) for u in by_url))
+        for url, res in await asyncio.gather(*(one(u) for u in other)):
+            if res:
+                results.append((url, *res))
 
     return [
-        Issue("error", "broken_link", f"{url} -> {err}", gid)
-        for url, err in results if err
+        Issue(level, "broken_link" if level == "error" else "unreachable_link", f"{url} -> {problem}", gid)
+        for url, level, problem in results
         for gid in by_url[url]
     ]
 

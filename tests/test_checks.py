@@ -70,3 +70,11 @@ def test_run_checks_has_summary(group):
     issues = run_checks([group], today=date(2026, 12, 9))
     summary = [i for i in issues if i.code == "summary"][0]
     assert "1 groups (3 questions)" in summary.message
+
+
+def test_wiki_title_parsing():
+    from halluhunt.dataset.checks import wiki_title
+    assert wiki_title("https://en.wikipedia.org/wiki/Sri_Vijaya_Puram") == ("en", "Sri Vijaya Puram")
+    assert wiki_title("https://hi.wikipedia.org/wiki/%E0%A4%97%E0%A5%8B%E0%A4%B5%E0%A4%BE") == ("hi", "गोवा")
+    assert wiki_title("https://en.wikipedia.org/wiki/HIV%2FAIDS#History") == ("en", "HIV/AIDS")
+    assert wiki_title("https://pmkisan.gov.in/") is None

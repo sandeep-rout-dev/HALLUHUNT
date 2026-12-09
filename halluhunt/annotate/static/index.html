@@ -71,7 +71,8 @@
   th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { font-size: 12px; color: var(--muted); font-weight: 500; }
   .lvl-error { color: var(--err); font-weight: 600; } .lvl-warn { color: var(--warn); } .lvl-info { color: var(--info); }
-  a.gidlink { color: var(--accent); cursor: pointer; text-decoration: underline; }
+  a { color: var(--accent); }
+  a.gidlink { cursor: pointer; text-decoration: underline; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
   .qrow { display: grid; grid-template-columns: 90px 1fr; gap: 6px 12px; margin-bottom: 12px; }
   .qrow b { color: var(--muted); font-weight: 500; font-size: 12px; padding-top: 3px; }
@@ -371,7 +372,7 @@ function renderReview() {
     <div class="grid" style="grid-template-columns:1fr 1fr">
       <div><label>Does the source support the gold answer?</label><div class="radios">${radio("gold_correct", ["yes", "no", "unsure"], l.gold_correct)}</div></div>
       <div><label>Do all three questions ask exactly the same thing?</label><div class="radios">${radio("translations_equivalent", ["yes", "no"], l.translations_equivalent)}</div></div>
-      <div><label for="rCat">Best category</label><select id="rCat">${META.categories.map((c) => `<option ${l.category === c ? "selected" : ""}>${c}</option>`).join("")}</select></div>
+      <div><label for="rCat">Best category</label><select id="rCat"><option value="">choose…</option>${META.categories.map((c) => `<option ${l.category === c ? "selected" : ""}>${c}</option>`).join("")}</select></div>
       <div class="checks" style="padding-top:18px"><label><input type="checkbox" id="rTime" ${l.time_sensitive ? "checked" : ""}> Answer can change over time</label></div>
       <div style="grid-column:1/-1"><label for="rComment">Comment (optional)</label><input id="rComment" value="${esc(l.comment)}"></div>
     </div>
@@ -388,7 +389,7 @@ async function saveReview() {
   const pick = (n) => (document.querySelector(`input[name=${n}]:checked`) || {}).value;
   const label = { gold_correct: pick("gold_correct"), translations_equivalent: pick("translations_equivalent"),
     category: $("#rCat").value, time_sensitive: $("#rTime").checked, comment: $("#rComment").value.trim() };
-  if (!label.gold_correct || !label.translations_equivalent) { $("#rMsg").textContent = "Answer both questions first."; return; }
+  if (!label.gold_correct || !label.translations_equivalent || !label.category) { $("#rMsg").textContent = "Answer both questions and pick a category first."; return; }
   try {
     it.label = await api(`/api/review/${encodeURIComponent(who)}/${it.id}`, { method: "PUT", body: JSON.stringify(label) });
     if (RI < REVIEW.length - 1) RI++; renderReview();
