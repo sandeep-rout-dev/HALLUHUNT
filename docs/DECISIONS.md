@@ -12,3 +12,11 @@
 | 8 | $50 hard cap for the build, $5/day on the public checker, all responses cached | Rule 8 (control costs) | Approved |
 | 9 | Drop hidden-state probing and a browser extension | Needs open weights / crowded market | Approved |
 | 10 | Product name **HalluHunt**, written as one word; Python package `halluhunt` | User wanted an English name that clearly means "hallucination detector"; HalluCheck and HalluScope were taken | Approved |
+| 11 | Dataset stored as JSONL, one file per category, one group per line, sorted by id | Diff-friendly in git; easy to review a single change | Done |
+| 12 | One gold answer per group, shared by all three languages, plus accepted variants in any script | The questions are parallel; variants let the scorer accept राजस्थान and Rajasthan | Done |
+| 13 | "Verified" requires a date, an annotator name and a copied snippet (≤ 300 chars) for every source; enforced by the schema | Rule 5 (human-verified) and Rule 7 (short snippets only) | Done |
+| 14 | Traps are a flag (`is_trap` + `trap_type`) across all categories, not a separate category | Lets us report the invention rate for each topic | Done |
+| 15 | The 150 seed groups are AI-drafted and stay `draft` until a human verifies them; the drafting script is kept as provenance | Honest about where the data came from | Done |
+| 16 | Agreement measured with Cohen's κ on a fixed, stratified 20% sample (30 groups), with reviewers blind to each other | Standard, explainable; stratified so one topic can't dominate | Done |
+| 17 | Wikipedia links are checked through the MediaWiki API, using a contact the user provides (`HALLUHUNT_CONTACT`); `.gov.in` timeouts are warnings, not errors | Wikimedia robot policy; we never send personal details without consent; gov sites block foreign or script traffic | Done |
+| 18 | Annotation tool is FastAPI + one static HTML page, bound to localhost | Internal tool; no build step, no login needed | Done |
