@@ -20,3 +20,8 @@
 | 16 | Agreement measured with Cohen's κ on a fixed, stratified 20% sample (30 groups), with reviewers blind to each other | Standard, explainable; stratified so one topic can't dominate | Done |
 | 17 | Wikipedia links are checked through the MediaWiki API, using a contact the user provides (`HALLUHUNT_CONTACT`); `.gov.in` timeouts are warnings, not errors | Wikimedia robot policy; we never send personal details without consent; gov sites block foreign or script traffic | Done |
 | 18 | Annotation tool is FastAPI + one static HTML page, bound to localhost | Internal tool; no build step, no login needed | Done |
+| 19 | The checker pipeline uses **no paid LLM API**: rule-based claim extraction, local NLI verification, template explanations grounded in evidence | User asked to avoid APIs; it also keeps the checker free to run | Approved |
+| 20 | Language ID is script + romanised-Hindi lexicon, not an off-the-shelf detector | Off-the-shelf detectors call Hinglish "English"; this is explainable. 450/450 on our questions, which is optimistic (same author as the lexicon); re-measure on real answers in 2f | Done |
+| 21 | Skip AI4Bharat IndicXlit; test Hugging Face-native transliteration models instead | IndicXlit needs fairseq, which won't build on Python 3.14 / Windows | Done |
+| 22 | Models live in the user's Hugging Face cache, not the project folder | Project is inside OneDrive; 5 GB of weights must not sync | Done |
+| 23 | Wikipedia contact = the project's GitHub URL, stored in an uncommitted `.env` | User approved; Wikimedia robot policy | Done |
