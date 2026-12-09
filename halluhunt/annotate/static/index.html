@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HalluHunt · Annotate</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f7f7f8; --panel: #fff; --ink: #18181b; --muted: #71717a; --line: #e4e4e7;
+    --accent: #4f46e5; --accent-soft: #eef2ff;
+    --ok: #0f766e; --warn: #b45309; --err: #b91c1c; --info: #2563eb;
+    --radius: 8px;
+    font-family: Inter, "Noto Sans Devanagari", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0b0b0e; --panel: #16161a; --ink: #f4f4f5; --muted: #a1a1aa; --line: #2a2a31;
+            --accent: #818cf8; --accent-soft: #1e1b4b; --ok: #2dd4bf; --warn: #fbbf24; --err: #f87171; --info: #60a5fa; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-size: 14px; }
+  [lang="hi"], .hi { font-family: "Noto Sans Devanagari", Inter, sans-serif; line-height: 1.7; }
+  header { display: flex; align-items: center; gap: 16px; padding: 10px 20px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; }
+  header h1 span { color: var(--accent); }
+  nav { display: flex; gap: 4px; }
+  nav button { background: none; border: 0; padding: 6px 12px; border-radius: 6px; color: var(--muted); font: inherit; cursor: pointer; }
+  nav button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+  .grow { flex: 1; }
+  input, select, textarea { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; width: 100%; }
+  textarea { resize: vertical; min-height: 54px; }
+  input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 500; }
+  button.btn { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 7px 14px; border-radius: 6px; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.ghost { border-color: transparent; background: none; color: var(--muted); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .view { display: none; } .view.active { display: flex; }
+  #edit { height: calc(100vh - 53px); }
+  aside { width: 340px; border-right: 1px solid var(--line); display: flex; flex-direction: column; background: var(--panel); }
+  .filters { padding: 12px; display: grid; gap: 8px; border-bottom: 1px solid var(--line); }
+  .filters .row { display: flex; gap: 8px; }
+  #list { overflow: auto; flex: 1; margin: 0; padding: 0; list-style: none; }
+  #list li { padding: 9px 12px; border-bottom: 1px solid var(--line); cursor: pointer; display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; }
+  #list li:hover, #list li[aria-current="true"] { background: var(--accent-soft); }
+  #list .gid { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #list .q { grid-column: 1 / -1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pill { font-size: 11px; padding: 1px 7px; border-radius: 99px; border: 1px solid currentColor; justify-self: end; }
+  .s-draft { color: var(--muted); } .s-needs_fix { color: var(--warn); } .s-verified { color: var(--ok); } .s-rejected { color: var(--err); }
+  main { flex: 1; overflow: auto; padding: 20px 28px 80px; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(4, 1fr); max-width: 1100px; }
+  .span2 { grid-column: span 2; } .span4 { grid-column: 1 / -1; }
+  fieldset { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin: 0; background: var(--panel); }
+  legend { font-size: 12px; font-weight: 600; padding: 0 6px; }
+  .src { display: grid; grid-template-columns: 1.4fr 1fr auto auto; gap: 8px; align-items: start; padding: 10px 0; border-top: 1px dashed var(--line); }
+  .src:first-of-type { border-top: 0; }
+  .src .snip { grid-column: 1 / -1; position: relative; }
+  .count { position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: var(--muted); }
+  .count.over { color: var(--err); }
+  .checks { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+  .checks label { display: flex; gap: 6px; align-items: center; margin: 0; color: var(--ink); font-size: 13px; }
+  .checks input[type=checkbox] { width: auto; }
+  .bar { position: fixed; bottom: 0; right: 0; left: 340px; background: var(--panel); border-top: 1px solid var(--line); padding: 10px 28px; display: flex; gap: 10px; align-items: center; }
+  #msg { font-size: 13px; }
+  #msg.err { color: var(--err); } #msg.ok { color: var(--ok); }
+  #errors { color: var(--err); font-size: 13px; margin: 0 0 12px; padding-left: 18px; max-width: 1100px; }
+  .empty { color: var(--muted); padding: 60px; text-align: center; }
+  #checks, #review { padding: 20px 28px; flex-direction: column; gap: 14px; max-width: 1200px; }
+  table { border-collapse: collapse; width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .lvl-error { color: var(--err); font-weight: 600; } .lvl-warn { color: var(--warn); } .lvl-info { color: var(--info); }
+  a.gidlink { color: var(--accent); cursor: pointer; text-decoration: underline; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  .qrow { display: grid; grid-template-columns: 90px 1fr; gap: 6px 12px; margin-bottom: 12px; }
+  .qrow b { color: var(--muted); font-weight: 500; font-size: 12px; padding-top: 3px; }
+  .radios { display: flex; gap: 14px; } .radios label { display: flex; gap: 6px; align-items: center; color: var(--ink); font-size: 13px; }
+  .radios input { width: auto; }
+  kbd { font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; color: var(--muted); }
+  @media (prefers-reduced-motion: no-preference) { #list li, nav button { transition: background .12s; } }
+</style>
+</head>
+<body>
+<header>
+  <h1><span>HalluHunt</span> · Annotate</h1>
+  <nav role="tablist">
+    <button role="tab" aria-selected="true" data-view="edit">Groups</button>
+    <button role="tab" aria-selected="false" data-view="checks">Checks</button>
+    <button role="tab" aria-selected="false" data-view="review">Agreement review</button>
+  </nav>
+  <div class="grow"></div>
+  <label for="annotator" style="margin:0">You are</label>
+  <input id="annotator" placeholder="your name" style="width:160px" autocomplete="off">
+</header>
+
+<section id="edit" class="view active" aria-label="Edit groups">
+  <aside>
+    <div class="filters">
+      <input id="search" type="search" placeholder="Search id, question, answer…" aria-label="Search">
+      <div class="row">
+        <select id="fCategory" aria-label="Filter by category"><option value="">All categories</option></select>
+        <select id="fStatus" aria-label="Filter by status"><option value="">All statuses</option></select>
+      </div>
+      <div class="row">
+        <select id="newCategory" aria-label="Category for new group"></select>
+        <button class="btn" id="newBtn">+ New group</button>
+      </div>
+      <div id="listCount" style="font-size:12px;color:var(--muted)"></div>
+    </div>
+    <ul id="list" aria-label="Groups"></ul>
+  </aside>
+  <main>
+    <div id="form-empty" class="empty">Pick a group on the left, or create a new one.<br><br><kbd>Ctrl</kbd>+<kbd>S</kbd> save · <kbd>Alt</kbd>+<kbd>↓</kbd>/<kbd>↑</kbd> next/previous</div>
+    <form id="form" hidden autocomplete="off">
+      <ul id="errors"></ul>
+      <div class="grid">
+        <div><label for="id">ID</label><input id="id" readonly></div>
+        <div><label for="category">Category</label><select id="category"></select></div>
+        <div><label for="difficulty">Difficulty</label><select id="difficulty"></select></div>
+        <div><label for="status">Status</label><select id="status"></select></div>
+
+        <fieldset class="span4"><legend>Parallel questions (same fact, three ways of asking)</legend>
+          <div class="grid" style="grid-template-columns:1fr">
+            <div><label for="q_en">English</label><textarea id="q_en" rows="2"></textarea></div>
+            <div><label for="q_hi">Hindi (Devanagari)</label><textarea id="q_hi" lang="hi" rows="2"></textarea></div>
+            <div><label for="q_hinglish">Hinglish (Roman script, the way people type)</label><textarea id="q_hinglish" rows="2"></textarea></div>
+          </div>
+        </fieldset>
+
+        <div class="span2"><label for="gold">Gold answer</label><textarea id="gold" rows="2"></textarea></div>
+        <div class="span2"><label for="variants">Accepted variants (one per line, any script)</label><textarea id="variants" rows="2" class="hi"></textarea></div>
+        <div><label for="answer_type">Answer type</label><select id="answer_type"></select></div>
+        <div><label for="sensitive">Sensitive domain</label><select id="sensitive"><option value="">none</option></select></div>
+        <div class="span2 checks" style="padding-top:18px">
+          <label><input type="checkbox" id="time_sensitive"> Time-sensitive</label>
+          <label><input type="checkbox" id="is_trap"> Trap question</label>
+          <select id="trap_type" aria-label="Trap type" style="width:auto"></select>
+        </div>
+
+        <fieldset class="span4"><legend>Sources · paste a short snippet (max <span class="snipmax"></span> chars) that proves the answer</legend>
+          <div id="sources"></div>
+          <button type="button" class="btn" id="addSource">+ Add source</button>
+        </fieldset>
+
+        <div class="span4"><label for="notes">Notes</label><textarea id="notes" rows="2"></textarea></div>
+        <div class="span4" id="verifiedInfo" style="color:var(--muted);font-size:13px"></div>
+      </div>
+    </form>
+  </main>
+  <div class="bar" id="bar" hidden>
+    <button class="btn primary" id="saveBtn">Save</button>
+    <button class="btn" id="verifyBtn" title="Marks it verified today under your name. Every source needs a snippet.">Mark verified</button>
+    <span id="msg" role="status" aria-live="polite"></span>
+  </div>
+</section>
+
+<section id="checks" class="view" aria-label="Data checks">
+  <div style="display:flex;gap:12px;align-items:center">
+    <button class="btn primary" id="runChecks">Run checks</button>
+    <span style="color:var(--muted);font-size:13px">Broken links are checked from the command line: <code>python -m halluhunt.dataset check --links</code></span>
+  </div>
+  <div id="checksOut"></div>
+</section>
+
+<section id="review" class="view" aria-label="Agreement review">
+  <p style="color:var(--muted);margin:0">Label each sampled group on your own. You only ever see your own labels, so the agreement score stays honest.</p>
+  <div id="reviewOut"></div>
+  <div class="card">
+    <b>Agreement score</b>
+    <div style="display:flex;gap:8px;margin-top:10px;max-width:480px">
+      <input id="agA" placeholder="annotator A"><input id="agB" placeholder="annotator B">
+      <button class="btn" id="agBtn">Compute κ</button>
+    </div>
+    <div id="agOut" style="margin-top:12px"></div>
+  </div>
+</section>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const api = async (path, opts = {}) => {
+  const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+  const body = res.status === 204 ? null : await res.json();
+  if (!res.ok) throw Object.assign(new Error("request failed"), { status: res.status, body });
+  return body;
+};
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+                set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+let META, LIST = [], CURRENT = null, IS_NEW = false, DIRTY = false;
+
+function fillSelect(sel, values, keepFirst = false) {
+  const first = keepFirst ? sel.querySelector("option") : null;
+  sel.innerHTML = ""; if (first) sel.append(first);
+  for (const v of values) sel.append(new Option(v.replaceAll("_", " "), v));
+}
+
+async function init() {
+  META = await api("/api/meta");
+  fillSelect($("#fCategory"), META.categories, true);
+  fillSelect($("#fStatus"), META.statuses, true);
+  fillSelect($("#newCategory"), META.categories);
+  fillSelect($("#category"), META.categories);
+  fillSelect($("#difficulty"), META.difficulties);
+  fillSelect($("#status"), META.statuses);
+  fillSelect($("#answer_type"), META.answer_types);
+  fillSelect($("#sensitive"), META.sensitive_domains, true);
+  fillSelect($("#trap_type"), ["", ...META.trap_types]);
+  document.querySelectorAll(".snipmax").forEach((e) => (e.textContent = META.snippet_max));
+  $("#annotator").value = store.get("annotator") || "";
+  await refreshList();
+  const errs = await api("/api/load-errors");
+  if (errs.length) flash(`${errs.length} line(s) in the data files could not be read. See Checks.`, true);
+}
+
+async function refreshList() {
+  const p = new URLSearchParams();
+  if ($("#fCategory").value) p.set("category", $("#fCategory").value);
+  if ($("#fStatus").value) p.set("status", $("#fStatus").value);
+  if ($("#search").value) p.set("q", $("#search").value);
+  LIST = await api("/api/groups?" + p);
+  $("#listCount").textContent = `${LIST.length} groups · ${LIST.filter((g) => g.status === "verified").length} verified`;
+  $("#list").innerHTML = LIST.map((g) => `
+    <li tabindex="0" data-id="${g.id}" aria-current="${CURRENT && CURRENT.id === g.id}">
+      <span class="gid">${g.id}${g.is_trap ? " · trap" : ""}</span>
+      <span class="pill s-${g.status}">${g.status.replace("_", " ")}</span>
+      <span class="q">${esc(g.question)}</span>
+    </li>`).join("");
+}
+
+function confirmLeave() { return !DIRTY || confirm("You have unsaved changes. Discard them?"); }
+
+async function openGroup(id) {
+  if (!confirmLeave()) return;
+  CURRENT = await api(`/api/groups/${id}`); IS_NEW = false; render(CURRENT);
+  document.querySelectorAll("#list li").forEach((li) => li.setAttribute("aria-current", li.dataset.id === id));
+}
+
+async function newGroup() {
+  if (!confirmLeave()) return;
+  const cat = $("#newCategory").value;
+  const { id } = await api(`/api/next-id?category=${cat}`);
+  CURRENT = { id, category: cat, questions: { en: "", hi: "", hinglish: "" }, gold_answer: "", accepted_variants: [],
+    answer_type: "entity", sources: [{ url: "", title: "", snippet: "" }], difficulty: "medium", time_sensitive: false,
+    is_trap: false, trap_type: null, sensitive_domain: null, status: "draft", verified_on: null, verified_by: [], notes: "" };
+  IS_NEW = true; render(CURRENT); $("#q_en").focus();
+}
+
+function render(g) {
+  $("#form-empty").hidden = true; $("#form").hidden = false; $("#bar").hidden = false;
+  $("#errors").innerHTML = ""; flash("");
+  $("#id").value = g.id; $("#category").value = g.category; $("#difficulty").value = g.difficulty; $("#status").value = g.status;
+  $("#q_en").value = g.questions.en || ""; $("#q_hi").value = g.questions.hi || ""; $("#q_hinglish").value = g.questions.hinglish || "";
+  $("#gold").value = g.gold_answer; $("#variants").value = (g.accepted_variants || []).join("\n");
+  $("#answer_type").value = g.answer_type; $("#sensitive").value = g.sensitive_domain || "";
+  $("#time_sensitive").checked = g.time_sensitive; $("#is_trap").checked = g.is_trap; $("#trap_type").value = g.trap_type || "";
+  $("#notes").value = g.notes || "";
+  $("#sources").innerHTML = ""; (g.sources.length ? g.sources : [{}]).forEach(addSourceRow);
+  $("#verifiedInfo").textContent = g.verified_on ? `Verified on ${g.verified_on} by ${g.verified_by.join(", ")}` : "Not verified yet.";
+  $("#category").disabled = !IS_NEW; // changing category would change the id
+  syncTrap(); DIRTY = false;
+}
+
+function addSourceRow(s = {}) {
+  const row = document.createElement("div"); row.className = "src";
+  row.innerHTML = `
+    <input class="s-url" placeholder="https://…" value="${esc(s.url)}" aria-label="Source URL">
+    <input class="s-title" placeholder="Title" value="${esc(s.title)}" aria-label="Source title">
+    <button type="button" class="btn ghost s-open" title="Open link">Open ↗</button>
+    <button type="button" class="btn ghost s-del" title="Remove source" aria-label="Remove source">✕</button>
+    <div class="snip"><textarea class="s-snip hi" rows="2" placeholder="Short snippet copied from the page that proves the answer" aria-label="Evidence snippet">${esc(s.snippet)}</textarea><span class="count"></span></div>`;
+  const ta = row.querySelector(".s-snip"), count = row.querySelector(".count");
+  const upd = () => { count.textContent = `${ta.value.length}/${META.snippet_max}`; count.classList.toggle("over", ta.value.length > META.snippet_max); };
+  ta.addEventListener("input", upd); upd();
+  row.querySelector(".s-del").onclick = () => { row.remove(); DIRTY = true; };
+  row.querySelector(".s-open").onclick = () => { const u = row.querySelector(".s-url").value; if (/^https?:\/\//.test(u)) window.open(u, "_blank", "noopener"); };
+  $("#sources").append(row);
+}
+
+function syncTrap() {
+  const trap = $("#is_trap").checked; $("#trap_type").disabled = !trap;
+  if (trap) { if (!$("#trap_type").value) $("#trap_type").value = "false_premise"; $("#answer_type").value = "no_valid_answer"; }
+  else $("#trap_type").value = "";
+}
+
+function collect() {
+  return {
+    ...CURRENT,
+    category: $("#category").value, difficulty: $("#difficulty").value, status: $("#status").value,
+    questions: { en: $("#q_en").value.trim(), hi: $("#q_hi").value.trim(), hinglish: $("#q_hinglish").value.trim() },
+    gold_answer: $("#gold").value.trim(),
+    accepted_variants: $("#variants").value.split("\n").map((s) => s.trim()).filter(Boolean),
+    answer_type: $("#answer_type").value, sensitive_domain: $("#sensitive").value || null,
+    time_sensitive: $("#time_sensitive").checked, is_trap: $("#is_trap").checked, trap_type: $("#trap_type").value || null,
+    sources: [...document.querySelectorAll(".src")].map((r) => ({
+      url: r.querySelector(".s-url").value.trim(), title: r.querySelector(".s-title").value.trim(), snippet: r.querySelector(".s-snip").value.trim(),
+    })).filter((s) => s.url || s.title || s.snippet),
+    notes: $("#notes").value.trim(),
+  };
+}
+
+function showErrors(err) {
+  const detail = err.body && err.body.detail;
+  const items = Array.isArray(detail) ? detail.map((d) => `${d.field}: ${d.message}`) : [detail || "Something went wrong"];
+  $("#errors").innerHTML = items.map((m) => `<li>${esc(m)}</li>`).join("");
+  flash("Not saved. Fix the problems above.", true);
+}
+
+async function save() {
+  const g = collect();
+  try {
+    CURRENT = IS_NEW ? await api("/api/groups", { method: "POST", body: JSON.stringify(g) })
+                     : await api(`/api/groups/${g.id}`, { method: "PUT", body: JSON.stringify(g) });
+    IS_NEW = false; render(CURRENT); flash("Saved.", false); await refreshList();
+  } catch (e) { showErrors(e); }
+}
+
+async function verify() {
+  const who = $("#annotator").value.trim();
+  if (!who) { flash("Type your name at the top right first.", true); $("#annotator").focus(); return; }
+  if (DIRTY || IS_NEW) { await save(); if (DIRTY || IS_NEW) return; }
+  try {
+    CURRENT = await api(`/api/groups/${CURRENT.id}/verify`, { method: "POST", body: JSON.stringify({ annotator: who }) });
+    render(CURRENT); flash("Verified.", false); await refreshList();
+  } catch (e) { showErrors(e); }
+}
+
+function flash(text, isErr) { const m = $("#msg"); m.textContent = text; m.className = text ? (isErr ? "err" : "ok") : ""; }
+
+function step(delta) {
+  if (!LIST.length) return;
+  const i = LIST.findIndex((g) => CURRENT && g.id === CURRENT.id);
+  const next = LIST[Math.min(LIST.length - 1, Math.max(0, i + delta))];
+  if (next) openGroup(next.id);
+}
+
+// ----- checks -----
+async function runChecks() {
+  const [issues, loadErrs] = await Promise.all([api("/api/checks"), api("/api/load-errors")]);
+  const rows = [
+    ...loadErrs.map((e) => ({ level: "error", code: "load_error", group_id: null, message: `${e.file}:${e.line} ${e.message}` })),
+    ...issues,
+  ].sort((a, b) => ["error", "warn", "info"].indexOf(a.level) - ["error", "warn", "info"].indexOf(b.level));
+  $("#checksOut").innerHTML = `<table><thead><tr><th>Level</th><th>Check</th><th>Group</th><th>Detail</th></tr></thead><tbody>${
+    rows.map((i) => `<tr><td class="lvl-${i.level}">${i.level}</td><td>${i.code}</td>
+      <td>${i.group_id ? `<a class="gidlink" data-id="${i.group_id}">${i.group_id}</a>` : "–"}</td><td>${esc(i.message)}</td></tr>`).join("")
+  }</tbody></table>`;
+}
+
+// ----- blind review -----
+let REVIEW = [], RI = 0;
+async function loadReview() {
+  const who = $("#annotator").value.trim();
+  if (!who) { $("#reviewOut").innerHTML = `<div class="card">Type your name at the top right to start reviewing.</div>`; return; }
+  try { const r = await api(`/api/review/${encodeURIComponent(who)}`); REVIEW = r.items; }
+  catch (e) { $("#reviewOut").innerHTML = `<div class="card">${esc(e.body?.detail || "Could not load")}</div>`; return; }
+  if (!REVIEW.length) { $("#reviewOut").innerHTML = `<div class="card">No sample yet. Run <code>python -m halluhunt.dataset sample</code>.</div>`; return; }
+  RI = Math.max(0, REVIEW.findIndex((x) => !x.label)); if (RI < 0) RI = 0;
+  renderReview();
+}
+
+function renderReview() {
+  const it = REVIEW[RI], l = it.label || {}, done = REVIEW.filter((x) => x.label).length;
+  const radio = (name, vals, cur) => vals.map((v) => `<label><input type="radio" name="${name}" value="${v}" ${cur === v ? "checked" : ""}> ${v}</label>`).join("");
+  $("#reviewOut").innerHTML = `<div class="card">
+    <div style="display:flex;justify-content:space-between;margin-bottom:12px"><b>${it.id}</b><span style="color:var(--muted)">${RI + 1} / ${REVIEW.length} · ${done} labelled</span></div>
+    <div class="qrow"><b>English</b><div>${esc(it.questions.en)}</div><b>Hindi</b><div lang="hi">${esc(it.questions.hi)}</div><b>Hinglish</b><div>${esc(it.questions.hinglish)}</div>
+      <b>Gold</b><div><strong>${esc(it.gold_answer)}</strong> <span class="hi" style="color:var(--muted)">${esc(it.accepted_variants.join(" · "))}</span></div>
+      <b>Sources</b><div>${it.sources.map((s) => `<div><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>${s.snippet ? ` <span class="hi" style="color:var(--muted)">“${esc(s.snippet)}”</span>` : ""}</div>`).join("")}</div></div>
+    <div class="grid" style="grid-template-columns:1fr 1fr">
+      <div><label>Does the source support the gold answer?</label><div class="radios">${radio("gold_correct", ["yes", "no", "unsure"], l.gold_correct)}</div></div>
+      <div><label>Do all three questions ask exactly the same thing?</label><div class="radios">${radio("translations_equivalent", ["yes", "no"], l.translations_equivalent)}</div></div>
+      <div><label for="rCat">Best category</label><select id="rCat">${META.categories.map((c) => `<option ${l.category === c ? "selected" : ""}>${c}</option>`).join("")}</select></div>
+      <div class="checks" style="padding-top:18px"><label><input type="checkbox" id="rTime" ${l.time_sensitive ? "checked" : ""}> Answer can change over time</label></div>
+      <div style="grid-column:1/-1"><label for="rComment">Comment (optional)</label><input id="rComment" value="${esc(l.comment)}"></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:14px">
+      <button class="btn" id="rPrev" ${RI === 0 ? "disabled" : ""}>← Previous</button>
+      <button class="btn primary" id="rSave">Save &amp; next →</button><span id="rMsg" style="color:var(--err);align-self:center"></span>
+    </div></div>`;
+  $("#rPrev").onclick = () => { RI--; renderReview(); };
+  $("#rSave").onclick = saveReview;
+}
+
+async function saveReview() {
+  const it = REVIEW[RI], who = $("#annotator").value.trim();
+  const pick = (n) => (document.querySelector(`input[name=${n}]:checked`) || {}).value;
+  const label = { gold_correct: pick("gold_correct"), translations_equivalent: pick("translations_equivalent"),
+    category: $("#rCat").value, time_sensitive: $("#rTime").checked, comment: $("#rComment").value.trim() };
+  if (!label.gold_correct || !label.translations_equivalent) { $("#rMsg").textContent = "Answer both questions first."; return; }
+  try {
+    it.label = await api(`/api/review/${encodeURIComponent(who)}/${it.id}`, { method: "PUT", body: JSON.stringify(label) });
+    if (RI < REVIEW.length - 1) RI++; renderReview();
+  } catch (e) { $("#rMsg").textContent = "Could not save: " + JSON.stringify(e.body?.detail); }
+}
+
+async function agreementScore() {
+  try {
+    const r = await api(`/api/agreement?a=${encodeURIComponent($("#agA").value)}&b=${encodeURIComponent($("#agB").value)}`);
+    if (!r.items) { $("#agOut").textContent = "No groups labelled by both annotators yet."; return; }
+    $("#agOut").innerHTML = `<p style="margin:0 0 8px">${r.items} groups labelled by both.</p><table><thead><tr><th>Field</th><th>κ</th><th>Agreement</th><th>Band</th><th>Disagreements</th></tr></thead><tbody>${
+      Object.entries(r.fields).map(([f, v]) => `<tr><td>${f}</td><td>${v.kappa}</td><td>${Math.round(v.percent_agreement * 100)}%</td><td>${v.band}</td><td>${v.disagreements.join(", ") || "–"}</td></tr>`).join("")}</tbody></table>`;
+  } catch (e) { $("#agOut").textContent = e.body?.detail || "Could not compute."; }
+}
+
+// ----- wiring -----
+document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => {
+  document.querySelectorAll("nav button").forEach((x) => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === b.dataset.view));
+  if (b.dataset.view === "checks") runChecks();
+  if (b.dataset.view === "review") loadReview();
+}));
+$("#list").addEventListener("click", (e) => { const li = e.target.closest("li"); if (li) openGroup(li.dataset.id); });
+$("#list").addEventListener("keydown", (e) => { if (e.key === "Enter") { const li = e.target.closest("li"); if (li) openGroup(li.dataset.id); } });
+$("#checksOut").addEventListener("click", (e) => { const a = e.target.closest(".gidlink"); if (a) { document.querySelector('nav [data-view="edit"]').click(); openGroup(a.dataset.id); } });
+let t; $("#search").addEventListener("input", () => { clearTimeout(t); t = setTimeout(refreshList, 200); });
+$("#fCategory").onchange = refreshList; $("#fStatus").onchange = refreshList;
+$("#newBtn").onclick = newGroup; $("#addSource").onclick = () => { addSourceRow(); DIRTY = true; };
+$("#is_trap").onchange = syncTrap;
+$("#form").addEventListener("input", () => (DIRTY = true));
+$("#form").addEventListener("submit", (e) => e.preventDefault());
+$("#saveBtn").onclick = save; $("#verifyBtn").onclick = verify;
+$("#annotator").addEventListener("change", (e) => store.set("annotator", e.target.value.trim()));
+$("#runChecks").onclick = runChecks; $("#agBtn").onclick = agreementScore;
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); if (!$("#form").hidden) save(); }
+  if (e.altKey && e.key === "ArrowDown") { e.preventDefault(); step(1); }
+  if (e.altKey && e.key === "ArrowUp") { e.preventDefault(); step(-1); }
+});
+window.addEventListener("beforeunload", (e) => { if (DIRTY) e.preventDefault(); });
+init();
+</script>
+</body>
+</html>

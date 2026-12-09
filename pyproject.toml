@@ -1,0 +1,27 @@
+[project]
+name = "halluhunt"
+version = "0.1.0"
+description = "Hallucination auditor for English, Hindi and Hinglish chatbot answers"
+requires-python = ">=3.11"
+dependencies = [
+  "pydantic>=2.7",
+  "fastapi>=0.110",
+  "uvicorn[standard]>=0.29",
+  "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["halluhunt*"]
+
+[tool.setuptools.package-data]
+"halluhunt.annotate" = ["static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
