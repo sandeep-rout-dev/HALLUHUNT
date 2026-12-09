@@ -20,7 +20,8 @@ from dataclasses import dataclass
 
 from .lexicon import ENGLISH_STOP, HINDI_ROMAN, VARIANT_TO_CANON
 
-_TOKEN = re.compile(r"[ऀ-ॿ]+|[A-Za-z][A-Za-z']*|\d[\d,.]*")
+# Devanagari letters and signs, excluding the danda (। U+0964) and double danda (॥ U+0965) punctuation.
+_TOKEN = re.compile(r"[ऀ-ॣ०-ॿ]+|[A-Za-z][A-Za-z']*|\d+(?:[.,]\d+)*")
 _DEVANAGARI = re.compile(r"[ऀ-ॿ]")
 
 
