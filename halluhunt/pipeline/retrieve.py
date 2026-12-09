@@ -5,8 +5,8 @@ For each claim:
    with their content words (names stay in Latin). Hindi claims, and Hinglish
    claims after transliteration, also search Hindi Wikipedia.
 2. Fetch the top pages and cut them into passages (about 3 sentences, overlapping).
-3. BM25 (keywords) narrows them to 40 candidates. BGE-M3 (meaning, works
-   across languages) ranks the same 40. Reciprocal rank fusion merges the two
+3. BM25 (keywords) narrows them to 24 candidates. BGE-M3 (meaning, works
+   across languages) ranks the same 24. Reciprocal rank fusion merges the two
    rankings: score = sum of 1 / (60 + rank).
 4. The bge-reranker-v2-m3 cross-encoder reads claim + passage together and
    picks the top 3.
@@ -94,14 +94,32 @@ def _bm25_tokens(text: str) -> list[str]:
 def embedder():
     from sentence_transformers import SentenceTransformer
 
-    return SentenceTransformer(EMBED_MODEL, device="cpu")
+    model = SentenceTransformer(EMBED_MODEL, device="cpu")
+    model.max_seq_length = 256  # passages are ~100 tokens; BGE-M3's default 8192 only wastes time on CPU
+    return model
+
+
+_EMB_CACHE: dict[str, "object"] = {}
+
+
+def embed(texts: list[str]):
+    """Embed with a per-process cache: claims from one answer often hit the same pages."""
+    import numpy as np
+
+    todo = [t for t in dict.fromkeys(texts) if t not in _EMB_CACHE]
+    if todo:
+        for t, v in zip(todo, embedder().encode(todo, normalize_embeddings=True, batch_size=16)):
+            _EMB_CACHE[t] = v
+        if len(_EMB_CACHE) > 20_000:
+            _EMB_CACHE.clear()
+    return np.stack([_EMB_CACHE[t] for t in texts])
 
 
 @lru_cache(maxsize=1)
 def reranker():
     from sentence_transformers import CrossEncoder
 
-    return CrossEncoder(RERANK_MODEL, device="cpu", max_length=512)
+    return CrossEncoder(RERANK_MODEL, device="cpu", max_length=320)
 
 
 # ------------------------------------------------------------------ ranking
@@ -114,7 +132,7 @@ def rrf(rankings: list[list[int]], k: int = RRF_K) -> dict[int, float]:
     return scores
 
 
-def rank_passages(query_texts: list[str], passages: list[Passage], *, bm25_k: int = 40, top_k: int = 3,
+def rank_passages(query_texts: list[str], passages: list[Passage], *, bm25_k: int = 24, top_k: int = 3,
                   use_dense: bool = True, use_rerank: bool = True) -> list[Passage]:
     if not passages:
         return []
@@ -132,9 +150,8 @@ def rank_passages(query_texts: list[str], passages: list[Passage], *, bm25_k: in
 
     fused_order = bm_rank
     if use_dense:
-        model = embedder()
-        q = model.encode(query_texts, normalize_embeddings=True)
-        p = model.encode([passages[i].text for i in cand], normalize_embeddings=True, batch_size=8)
+        q = embed(query_texts)
+        p = embed([passages[i].text for i in cand])
         sim = (q @ p.T).max(axis=0)
         dense_rank = [cand[j] for j in sorted(range(len(cand)), key=lambda j: -sim[j])]
         for j, i in enumerate(cand):
@@ -144,7 +161,7 @@ def rank_passages(query_texts: list[str], passages: list[Passage], *, bm25_k: in
         for i in cand:
             passages[i].scores["rrf"] = round(fused[i], 5)
 
-    shortlist = fused_order[: max(top_k * 3, 10)]
+    shortlist = fused_order[: max(top_k * 2, 8)]
     if use_rerank:
         pairs = [(query_texts[0], passages[i].text) for i in shortlist]
         rr = reranker().predict(pairs, batch_size=8)

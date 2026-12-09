@@ -18,6 +18,8 @@ ml = [
   "sentence-transformers>=3.0",
   "rank-bm25>=0.2",
   "python-dotenv>=1.0",
+  "sentencepiece>=0.2",
+  "wordfreq>=3.0",
 ]
 
 [build-system]

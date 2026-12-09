@@ -84,9 +84,27 @@ class ModelTransliterator:
         return [self._cache[t] for t in texts]
 
 
+ENGLISH_ZIPF_CUTOFF = 3.0  # Zipf 3 = about once per million words; everyday English is above, romanised Hindi below
+
+
+@lru_cache(maxsize=50_000)
+def english_zipf(word: str) -> float | None:
+    try:
+        from wordfreq import zipf_frequency
+    except ImportError:
+        return None
+    return zipf_frequency(word, "en")
+
+
 def looks_hindi(word: str) -> bool:
+    """A lower-case word is treated as romanised Hindi if it is in our lexicon, or if it is rare in English."""
     w = word.lower()
-    return is_hindi_roman(w) or normalise_hinglish_word(w) in ROMAN_TO_DEVANAGARI or bool(_HINDI_SHAPE.search(w))
+    if is_hindi_roman(w) or normalise_hinglish_word(w) in ROMAN_TO_DEVANAGARI:
+        return True
+    z = english_zipf(w)
+    if z is None:  # wordfreq not installed: fall back to typical Hindi word endings
+        return bool(_HINDI_SHAPE.search(w))
+    return z < ENGLISH_ZIPF_CUTOFF
 
 
 class HybridTransliterator:
@@ -122,6 +140,9 @@ class HybridTransliterator:
         plans = [self.plan(t) for t in texts]
         unknown = sorted({p for plan in plans for p, a in plan if a == "model"})
         mapped = dict(zip(unknown, self.fallback(unknown))) if (self.fallback and unknown) else {}
+        # The model is bidirectional and sometimes returns Latin or half-Latin ("Udघटन"). A wrong conversion
+        # is worse than none, so only fully-Devanagari outputs are used.
+        mapped = {k: v for k, v in mapped.items() if re.fullmatch(r"[ऀ-ॣ०-ॿ]+", v.strip())}
         results = []
         for plan in plans:
             parts = []

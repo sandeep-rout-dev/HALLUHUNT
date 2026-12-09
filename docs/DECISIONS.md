@@ -25,3 +25,6 @@
 | 21 | Skip AI4Bharat IndicXlit; test Hugging Face-native transliteration models instead | IndicXlit needs fairseq, which won't build on Python 3.14 / Windows | Done |
 | 22 | Models live in the user's Hugging Face cache, not the project folder | Project is inside OneDrive; 5 GB of weights must not sync | Done |
 | 23 | Wikipedia contact = the project's GitHub URL, stored in an uncommitted `.env` | User approved; Wikimedia robot policy | Done |
+| 24 | Transliteration = hybrid (keep names/English, dictionary for common Hindi, marianMT only for rare-in-English words, Devanagari-only outputs) | Whole-sentence models destroyed 99-100% of names and invented words; hybrid keeps 100% of names and scores best among name-safe options | Done |
+| 25 | BM25+ instead of classic BM25 | Classic BM25's idf collapses to ≤ 0 on short pages | Done |
+| 26 | Accept ~15 s/claim on CPU for now; revisit hosting (GPU or smaller models) in Phase 6 | int8 quantization broke on this stack; speed matters for the public site, not for evaluation | Done |

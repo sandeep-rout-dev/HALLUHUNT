@@ -9,7 +9,7 @@ class FakeModel:
 
     def __call__(self, texts):
         self.seen += texts
-        return [f"<{t}>" for t in texts]
+        return ["शब्द" for t in texts]  # any fully-Devanagari output
 
 
 def test_hybrid_keeps_names_and_numbers():
@@ -25,8 +25,27 @@ def test_hybrid_handles_spelling_variants():
 def test_only_unknown_hindi_words_reach_the_model():
     fake = FakeModel()
     out = HybridTransliterator(fallback=fake)(["Rajasthan sabse vishaal rajya hai", "computer mein dekhiye"])
-    assert sorted(set(fake.seen)) == ["dekhiye"]  # "-iye" looks Hindi; "computer" and "vishaal" do not
-    assert out[1] == "computer में <dekhiye>"
+    assert sorted(set(fake.seen)) == ["dekhiye", "vishaal"]  # rare in English -> Hindi; "computer" is English
+    assert out[1] == "computer में शब्द"
+
+
+def test_half_latin_model_output_is_rejected():
+    class Messy:
+        name = "messy"
+
+        outputs = {"manata": "Manata", "udghatan": "Udघटन", "dekhiye": "देखिए"}
+
+        def __call__(self, texts):
+            return [self.outputs[t] for t in texts]
+
+    out = HybridTransliterator(fallback=Messy())(["manata udghatan dekhiye"])
+    assert out == ["manata udghatan देखिए"]
+
+
+def test_rare_english_check():
+    from halluhunt.pipeline.translit import looks_hindi
+    assert looks_hindi("manata") and looks_hindi("udghatan")
+    assert not looks_hindi("summit") and not looks_hindi("building")
 
 
 def test_sentence_start_capital_is_not_a_name():
