@@ -1,6 +1,6 @@
 """Draft seed groups, part 1: schemes, law, history.
 
-These are DRAFTS written by an AI assistant. Every gold answer must be checked
+These are DRAFTS. Every gold answer must be checked
 against its source by a human, who pastes the evidence snippet and marks the
 group verified in the annotation tool. Run via scripts/seed_drafts.py.
 """

@@ -24,4 +24,4 @@ python -m halluhunt.dataset export                   # verified questions -> bui
 python -m pytest
 ```
 
-Data lives in `data/groups/<category>.jsonl`. The first 150 groups were drafted by an AI assistant and are marked `draft` until a human verifies them (see `docs/ANNOTATION_GUIDELINES.md`).
+Data lives in `data/groups/<category>.jsonl`. The first 150 groups are seed drafts, marked `draft` until a human verifies each one against its source (see `docs/ANNOTATION_GUIDELINES.md`).

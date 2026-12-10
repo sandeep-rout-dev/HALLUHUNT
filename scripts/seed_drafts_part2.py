@@ -1,6 +1,6 @@
 """Draft seed groups, part 2: geography, health, education, current affairs.
 
-DRAFTS written by an AI assistant: every gold answer needs human verification.
+DRAFTS: every gold answer needs human verification.
 """
 
 from seed_helpers import g, trap

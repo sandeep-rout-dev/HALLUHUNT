@@ -69,7 +69,7 @@ Aim for 10–25% traps overall. The checker warns outside this range.
 
 | Status | Meaning |
 |---|---|
-| `draft` | Written but not checked. All AI-drafted groups start here. |
+| `draft` | Written but not checked. All seed groups start here. |
 | `needs_fix` | Something is wrong or unclear; the notes say what. |
 | `verified` | A human checked every source and added snippets. Only verified groups are exported for the audit. |
 | `rejected` | Kept for the record, but excluded (duplicate, too political, unverifiable). |

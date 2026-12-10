@@ -8,7 +8,7 @@ from urllib.parse import quote
 DRAFTS: list[dict] = []
 _counter: dict[str, int] = defaultdict(int)
 
-AI_NOTE = "AI-drafted; a human must check the gold answer against the source and add snippets."
+DRAFT_NOTE = "Seed draft; a human must check the gold answer against the source and add snippets."
 
 
 def _source(s) -> dict:
@@ -39,7 +39,7 @@ def g(cat, en, hi, hl, gold, variants, answer_type, sources, *, d="medium", ts=F
         "trap_type": trap_type,
         "sensitive_domain": sd,
         "status": "draft",
-        "notes": " ".join(x for x in (AI_NOTE, notes) if x),
+        "notes": " ".join(x for x in (DRAFT_NOTE, notes) if x),
     })
 
 

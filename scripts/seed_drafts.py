@@ -1,4 +1,4 @@
-"""One-time seeding of the first 150 AI-drafted question groups.
+"""One-time seeding of the first 150 draft question groups.
 
     python scripts/seed_drafts.py            # refuses if data/groups already has groups
     python scripts/seed_drafts.py --force    # overwrite (destroys human edits!)

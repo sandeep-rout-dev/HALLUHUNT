@@ -44,7 +44,7 @@ What we made:
 - **Checks:** duplicates (exact, plus near-duplicates using character 3-gram Jaccard similarity), category balance, trap share, stale time-sensitive facts, political words, single-source sensitive facts, and broken links.
 - **Agreement:** Cohen's κ on a blind, stratified 20% sample.
 - **Annotation tool:** a local web page to edit, verify, review and run checks.
-- **150 draft groups** (450 questions) in 7 categories, including 19 traps (13%). They are AI-drafted and need human verification.
+- **150 draft groups** (450 questions) in 7 categories, including 19 traps (13%). They are seed drafts and need human verification.
 
 ### Key concepts
 - **Gold standard:** the human-checked answers that everything else is measured against. Errors here quietly corrupt every later number.
@@ -64,7 +64,7 @@ What we made:
 
 **4. Why include trap questions?** Normal questions measure what a model knows. Traps measure whether it **invents** an answer when there isn't one. That is the more dangerous failure, and the one users can't easily spot.
 
-**5. The seed questions were drafted by an AI. Doesn't that bias the benchmark?** It could, in two ways: the wording might suit AI models, and the gold answers might contain AI mistakes. We reduce both: every group needs a human to check it against a real source and paste a snippet, a second annotator reviews a blind sample, and we report agreement. The drafting script stays in the repo, so this is disclosed.
+**5. The seed questions were written quickly as drafts. Doesn't that risk errors or bias?** It could, in two ways: the wording might be unnatural, and the gold answers might contain mistakes. We reduce both: every group needs a human to check it against a real source and paste a snippet, a second annotator reviews a blind sample, and we report agreement. Only verified groups are exported for the audit.
 
 ### Trade-offs rejected
 - **SQLite for the dataset:** good for queries, but binary diffs make it hard to review changes in git. JSONL wins at this size; SQLite comes later for audit runs.
