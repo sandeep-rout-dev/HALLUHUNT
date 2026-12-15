@@ -17,22 +17,14 @@ from pathlib import Path
 
 import httpx
 
+from halluhunt.config import wikipedia_contact
+
 CACHE_DIR = Path(os.environ.get("HALLUHUNT_CACHE", Path.home() / ".cache" / "halluhunt" / "wiki"))
 TTL_SECONDS = 30 * 24 * 3600
 
 
-def _load_env() -> None:
-    try:
-        from dotenv import load_dotenv
-
-        load_dotenv(Path(__file__).resolve().parents[2] / ".env")
-    except ImportError:
-        pass
-
-
 def user_agent() -> str:
-    _load_env()
-    contact = os.environ.get("HALLUHUNT_CONTACT", "").strip()
+    contact = wikipedia_contact()
     if not contact:
         raise RuntimeError("Set HALLUHUNT_CONTACT in HALLUHUNT/.env (Wikipedia requires contact info in the User-Agent).")
     return f"HalluHunt/0.1 ({contact}) evidence-retrieval"

@@ -177,9 +177,9 @@ def summary(groups: list[QuestionGroup]) -> list[Issue]:
 def user_agent() -> str:
     """Wikimedia's robot policy asks for contact info (a project URL or email) in the User-Agent.
     We never invent one: set HALLUHUNT_CONTACT, e.g. to your repository URL, to enable Wikipedia checks."""
-    import os
+    from halluhunt.config import wikipedia_contact
 
-    contact = os.environ.get("HALLUHUNT_CONTACT", "").strip()
+    contact = wikipedia_contact()
     return f"halluhunt-dataset-checker/0.1 ({contact or 'link check'})"
 
 
