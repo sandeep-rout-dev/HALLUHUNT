@@ -80,7 +80,7 @@ def build():
       "पीएम स्वनिधि योजना किसके लिए है?",
       "PM SVANidhi scheme kiske liye hai?",
       "Street vendors (small working-capital loans)", ["street vendors", "रेहड़ी-पटरी वाले", "पथ विक्रेता", "thele wale", "rehri patri wale"],
-      "short_text", ["w:PM SVANidhi"], sd="financial")
+      "short_text", ["w:Pradhan Mantri SVANidhi Scheme"], sd="financial")
     g(S, "In which year was the Pradhan Mantri Awas Yojana launched?",
       "प्रधानमंत्री आवास योजना किस वर्ष शुरू हुई थी?",
       "PM Awas Yojana kis saal launch hui thi?",
@@ -98,7 +98,7 @@ def build():
       "One Nation One Ration Card se kya facility milti hai?",
       "Ration card holders under the National Food Security Act can take their ration from any fair price shop in India (portability)",
       ["portability", "kisi bhi rashan dukaan se", "कहीं भी राशन"], "short_text",
-      ["w:One Nation One Ration Card"])
+      ["w:Ration card (India)"])
     g(S, "What is the yearly premium of the Pradhan Mantri Suraksha Bima Yojana?",
       "प्रधानमंत्री सुरक्षा बीमा योजना का सालाना प्रीमियम कितना है?",
       "PM Suraksha Bima Yojana ka saal ka premium kitna hai?",
@@ -202,7 +202,7 @@ def build():
     g(L, "Under which Article of the Constitution can a national emergency be declared?",
       "संविधान के किस अनुच्छेद के तहत राष्ट्रीय आपातकाल घोषित किया जा सकता है?",
       "National emergency kaunse Article ke under lagai ja sakti hai?",
-      "Article 352", ["352", "अनुच्छेद 352"], "entity", ["w:State of emergency in India"])
+      "Article 352", ["352", "अनुच्छेद 352"], "entity", ["w:States of emergency in India"])
     g(L, "In which year was the Dowry Prohibition Act passed?",
       "दहेज प्रतिषेध अधिनियम किस वर्ष पारित हुआ?",
       "Dowry Prohibition Act kis saal pass hua tha?",
