@@ -27,7 +27,7 @@ answer text
 | 2a | Language ID, Hinglish normalisation, rule-based claim extraction | done |
 | 2b | Transliteration: compare 2 candidate models on our parallel questions | done: hybrid chosen |
 | 2c | Retrieval: Wikipedia search + hybrid BM25/BGE-M3 + reranker, with caching | done |
-| 2d | Verification with NLI, plus the label mapping | |
+| 2d | Verification with NLI, plus the label mapping | done: 24/28 on the live smoke test |
 | 2e | Taxonomy, citation and legal-section checks, explanations | |
 | 2f | Claim-level gold set (hand-labelled) + calibration + evaluation | |
 
@@ -67,3 +67,24 @@ chrF is only a proxy. The Hindi questions are free translations that spell names
 Wikipedia search (en + hi, with relaxed fallback queries) → ~3-sentence passages → BM25+ top 24 → BGE-M3 dense → reciprocal rank fusion → bge-reranker-v2-m3 → top 3. Spot checks find the right page and passage in English, Hindi and Hinglish (PM-KISAN, Taj Mahal, Chilika Lake).
 
 **Speed on the dev laptop (CPU only):** ~13-17 s per claim after cutting sequence lengths and candidate counts (was ~25 s). int8 quantization failed on this PyTorch/transformers version. That's fine for development and offline evaluation; a fast public checker needs a GPU host or smaller models (decide in Phase 6).
+
+## Step 2d result: verification and the first full live run
+
+`python scripts/live_test.py` runs 28 hand-picked claims through live Wikipedia and the real models (about 15 s per claim on CPU). Fixes were tuned on the first 13 claims; the other 15 were written before the checker was ever run on them.
+
+| | English | Hindi | Hinglish | Total |
+|---|---|---|---|---|
+| First run (13 development claims) | 5/5 | 2/4 | 3/4 | 10/13 |
+| After fixes, development | 5/5 | 4/4 | 3/4 | 12/13 |
+| **After fixes, held out** | **4/5** | **4/5** | **4/5** | **12/15** |
+
+This is a smoke test, **not an evaluation**: the sample is tiny and the claims are short and simple. Real numbers come from step 2f. No false claim was marked supported in the final run.
+
+What changed, and why:
+- **Subject article.** The longest opening of the claim that is a real Wikipedia title ("Taj Mahal Akbar ne..." -> "Taj Mahal") is always read. It needs no capital letters, so it works in Devanagari.
+- **Evidence must name the subject.** A page about Akbar's own tomb had "supported" the claim that Akbar built the Taj Mahal.
+- **Whole passages, not sentences,** and `mDeBERTa-v3-base-mnli-xnli` instead of the 2mil7 version: 11/13 vs 9/13 on the same evidence.
+- **Conflicting evidence** (support and contradiction both strong) trusts the subject's article, otherwise gives Not enough evidence.
+- **Network retries.** One dropped connection used to crash the whole check.
+
+Known misses, left for calibration in 2f: a true claim called contradicted (Goa, 1961, Hindi); a true claim called undecided because evidence disagreed (Plassey, 1757); the number rule comparing unrelated numbers (300 boats vs 250 sq km); one false claim left undecided (Chilika Lake in Bihar, Hinglish). Some correct verdicts also cite a weak passage, such as a bibliography line, so evidence choice needs work in 2e.

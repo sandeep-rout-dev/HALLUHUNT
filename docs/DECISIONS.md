@@ -28,3 +28,6 @@
 | 24 | Transliteration = hybrid (keep names/English, dictionary for common Hindi, marianMT only for rare-in-English words, Devanagari-only outputs) | Whole-sentence models destroyed 99-100% of names and invented words; hybrid keeps 100% of names and scores best among name-safe options | Done |
 | 25 | BM25+ instead of classic BM25 | Classic BM25's idf collapses to ≤ 0 on short pages | Done |
 | 26 | Accept ~15 s/claim on CPU for now; revisit hosting (GPU or smaller models) in Phase 6 | int8 quantization broke on this stack; speed matters for the public site, not for evaluation | Done |
+| 27 | Verify whole passages with `mDeBERTa-v3-base-mnli-xnli` | 11/13 vs 9/13 for sentence windows with the 2mil7 model, on identical evidence; single sentences lose their subject | Done |
+| 28 | Evidence must name the claim's subject, and the subject's own article is always read | Passing mentions produced a false "supported", the worst kind of error | Done |
+| 29 | Strong but conflicting evidence means Not enough evidence, unless the subject's article settles it | Rule 4 (honest verdicts) | Done |
