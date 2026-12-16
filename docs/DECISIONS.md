@@ -34,3 +34,5 @@
 | 30 | Law sections come only from the police academy's correspondence table and cross-checked CrPC tables; unmapped sections are called outdated without guessing the new number | A wrong section number from a hallucination checker would be inexcusable | Done |
 | 31 | Explanations are templates around a word-for-word quote | They cannot invent facts | Done |
 | 32 | "Possibly invented" is a warning on Not enough evidence, never "false" | A gap in Wikipedia looks the same as a made-up name | Done |
+| 33 | Test answers come from local open models (Ollama) | Real, free chatbot answers; no API needed | Done |
+| 34 | Calibration and test halves are split by question group; confidence stays empty until calibrated | The same fact in two languages must not leak across halves; no invented confidence | Done |

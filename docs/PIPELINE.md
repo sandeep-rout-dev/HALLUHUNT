@@ -29,7 +29,7 @@ answer text
 | 2c | Retrieval: Wikipedia search + hybrid BM25/BGE-M3 + reranker, with caching | done |
 | 2d | Verification with NLI, plus the label mapping | done: 24/28 on the live smoke test |
 | 2e | Taxonomy, citation and legal-section checks, explanations | done: 13/14 verdicts and 13/14 mistake types on held-out claims |
-| 2f | Claim-level gold set (hand-labelled) + calibration + evaluation | |
+| 2f | Claim-level gold set (hand-labelled) + calibration + evaluation | code done; needs human labels |
 
 ## Why no LLM, and what it costs us
 
@@ -40,9 +40,13 @@ answer text
 | Explanation | Template + evidence sentence | Less fluent | Cannot invent facts, which matters more for trust |
 | Phase 3 audit | Local open models via Ollama | Can't call GPT/Gemini/Claude automatically | Decide in Phase 3 (APIs or a small hand-collected set) |
 
-## Evaluation data we still need (step 2f)
+## Step 2f: the real evaluation (in progress)
 
-The Phase 1 dataset holds *questions*. The checker needs *claims with labels*. Plan: collect ~100 chatbot answers to our questions, split them into claims by hand, and label each claim Supported / Contradicted / Not enough evidence, with the evidence sentence. A second annotator labels 20% for κ.
+1. **Answers.** `qwen3:8b` and `deepseek-r1:8b`, running locally in Ollama, answer 32 of our questions in all three languages (96 answers). One model answers all three versions of a question, so a language difference is never a model difference.
+2. **Claims.** The answers are split into claims automatically. Each question group goes entirely into the calibration half or the test half, so no fact appears in both.
+3. **Labels.** People label each claim in the annotation tool without seeing the checker's verdict or the chatbot's name ([guide](CLAIM_LABELLING.md)). A second person labels about 50 for Cohen's kappa.
+4. **Calibration.** Logistic regression on four scores turns them into a confidence, fitted on the calibration half only. Until then `confidence` is empty: the checker never shows a made-up number.
+5. **Report.** Precision, recall and F1 per verdict and language with 95% intervals, calibration error, how often a false claim is called supported, and an ablation without Hinglish handling.
 
 ## Known limitations so far
 
