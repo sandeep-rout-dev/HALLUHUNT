@@ -10,7 +10,7 @@ from halluhunt.annotate.app import create_app
 from halluhunt.dataset.store import save_group
 from halluhunt.evaluation import claimset as cs
 from halluhunt.evaluation.calibrate import Calibrator, fit
-from halluhunt.evaluation.collect import collect
+from halluhunt.evaluation.collect import ask, collect
 from halluhunt.evaluation.metrics import bootstrap_ci, confusion, ece, prf, reliability
 
 S, C, N = "supported", "contradicted", "not_enough_evidence"
@@ -125,3 +125,12 @@ def test_label_tab_hides_the_model_and_other_annotators(tmp_path):
     assert c.get("/api/claims/asha").json()["items"][0]["label"]["label"] == S
     assert c.get("/api/claims/ravi").json()["items"][0]["label"] is None
     assert c.put("/api/claims/asha/nope", json=ok).status_code == 404
+
+
+def test_unfinished_thinking_and_cut_off_sentences_are_never_saved():
+    def client(**reply):
+        return httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json=reply)))
+
+    assert ask(client(response="<think>Okay, the user asks"), "m", "q") == ""
+    assert ask(client(response="It opened in 1951. It is in We", done_reason="length"), "m", "q") == "It opened in 1951."
+    assert ask(client(response="It opened in 1951"), "m", "q") == "It opened in 1951"

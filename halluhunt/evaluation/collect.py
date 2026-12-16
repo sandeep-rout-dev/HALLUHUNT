@@ -20,11 +20,23 @@ SYSTEM = ("Answer in the same language and script as the question. Reply in 2 to
 
 
 def ask(client: httpx.Client, model: str, question: str) -> str:
-    r = client.post(f"{OLLAMA}/api/generate", json={
-        "model": model, "system": SYSTEM, "prompt": question, "stream": False, "think": False,
-        "options": {"temperature": 0.3, "seed": 7, "num_predict": 300}})
+    """One answer, or "" if the model gave nothing usable."""
+    body = {"model": model, "stream": False, "options": {"temperature": 0.3, "seed": 7, "num_predict": 300}}
+    if model.startswith("deepseek-r1"):
+        # This model ignores "think": False and spends every token reasoning. Handing it an already closed
+        # thinking block makes it answer directly.
+        body |= {"raw": True, "prompt": f"{SYSTEM}<｜User｜>{question}<｜Assistant｜><think>\n\n</think>\n\n"}
+    else:
+        body |= {"system": SYSTEM, "prompt": question, "think": False}
+    r = client.post(f"{OLLAMA}/api/generate", json=body)
     r.raise_for_status()
-    return re.sub(r"<think>.*?</think>", "", r.json()["response"], flags=re.DOTALL).strip()
+    data = r.json()
+    text = re.sub(r"<think>.*?</think>", "", data["response"], flags=re.DOTALL).strip()
+    if "<think>" in text:  # reasoning that never ended is not an answer
+        return ""
+    if data.get("done_reason") == "length":  # cut off mid-sentence: keep the complete sentences only
+        text = text[: max(text.rfind(c) for c in ".!?।") + 1]
+    return text
 
 
 def collect(data_dir: Path, models: list[str], fraction: float, client: httpx.Client | None = None, log=print) -> int:
