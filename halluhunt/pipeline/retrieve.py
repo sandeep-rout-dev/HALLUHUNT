@@ -20,7 +20,7 @@ import re
 from dataclasses import asdict, dataclass, field
 from functools import lru_cache
 
-from .lang import detect, tokens
+from .lang import detect, is_hindi_roman, tokens
 from .lexicon import ENGLISH_STOP, HINDI_ROMAN, HINDI_STOP
 
 EMBED_MODEL = "BAAI/bge-m3"
@@ -211,6 +211,13 @@ def rank_passages(query_texts: list[str], passages: list[Passage], *, bm25_k: in
 
 # ------------------------------------------------------------------ facade
 
+# What follows the name shows it is not the subject, or not all of the name: "Gujarat's", "Bhubaneswar and
+# Rourkela", "Gandhi ne" (who did it, not what it is about), "Mid Day" + "Meal scheme".
+_NAME_GOES_ON = re.compile(
+    r"\s*(?:['’]s|(?:of|and|ka|ki|ke|ne|aur|का|की|के|ने|और)(?![\w\u0900-\u097F]))"
+    r"|\s+\S+\s+(?:scheme|yojana|act|mission|programme|योजना|अधिनियम|मिशन|कार्यक्रम)(?![\w\u0900-\u097F])", re.IGNORECASE)
+
+
 class Retriever:
     def __init__(self, wiki=None, pages_per_query: int = 3, **rank_opts):
         from .wiki import Wiki
@@ -234,14 +241,21 @@ class Retriever:
     def subject(self, sentence: str) -> str | None:
         """What a sentence is about: its longest opening that is a Wikipedia title, in the sentence's own words.
 
-        Not if the name goes on ("Article 512", "Bhubaneswar and Rourkela") or a possessive follows: "भारत का
-        सबसे बड़ा बाँध ..." is not about India."""
+        None when unsure: "भारत का सबसे बड़ा बाँध ..." is not about India."""
         lang = "hi" if detect(sentence).lang == "hi" else "en"
         found = self.wiki.first_existing(subject_candidates(sentence), lang)
         if not found:
             return None
-        after = sentence.partition(found[0])[2]
-        return None if re.match(r"\s*(?:['’]s|of|and|ka|ki|ke|aur|का|की|के|और|\d+)(?![\w\u0900-\u097F])", after) else found[0]
+        name, after = found[0], sentence.partition(found[0])[2]
+        if _NAME_GOES_ON.match(after):
+            return None
+        if " " not in name and name.isascii():
+            following = (after.split() or [""])[0].strip(".,")
+            number = following.isdigit() and not 1000 <= int(following) <= 2100
+            plain_noun = lang == "en" and detect(sentence).lang == "hinglish" and following.islower() and not is_hindi_roman(following)
+            if number or plain_noun or is_hindi_roman(name):  # "Article 512", "Ayushman card", "Naya kanoon"
+                return None
+        return name
 
     def name_is_known(self, name: str) -> bool:
         """Does Wikipedia (English or Hindi) contain this exact name anywhere?"""

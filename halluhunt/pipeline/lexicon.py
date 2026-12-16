@@ -46,7 +46,7 @@ milta milti milte mila mili diya diye dete deta deti karta karti karte kiya kiye
 jeeta jeeti jeete hara shuru khatam lagu lagta lagti kehte kehta kaha bataya batao samjhao
 desh rajya sarkar yojana kanoon dhara paisa paise rupaye rupaya log logon bachche bachchon ladki ladka
 sheher shahar gaon nadi pahad duniya samay jagah naam kaam ghar
-accha theek sahi galat zaroori mushkil aasan
+accha theek sahi galat zaroori mushkil aasan naya nayi naye ek
 """.split())
 
 # Hindi stopwords in Devanagari, used when picking search keywords.

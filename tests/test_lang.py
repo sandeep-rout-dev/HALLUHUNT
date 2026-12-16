@@ -52,3 +52,8 @@ def test_accuracy_on_our_dataset():
     for m in misses:
         print("  miss:", m)
     assert acc >= 0.95
+
+
+def test_mixed_scripts_are_never_english():
+    assert detect("इसका फुल फॉर्म Ayushman Bharat Health Protection Card hai.").lang == "hinglish"
+    assert detect("UPI ek digital payment system hai.").lang == "hinglish"

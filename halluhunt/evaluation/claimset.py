@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from itertools import zip_longest
 from pathlib import Path
 from typing import Iterable, Literal
 
@@ -126,8 +127,13 @@ def split_of(group_id: str) -> str:
 
 def labelling_order(claims: list[ClaimItem]) -> list[ClaimItem]:
     """Answers in a fixed shuffled order, so whoever stops early has still labelled every topic and language.
-    Claims from one answer stay together, because they are easier to judge side by side."""
-    return sorted(claims, key=lambda c: (hashlib.sha256(c.answer_id.encode()).hexdigest(), c.start))
+    Claims from one answer stay together, because they are easier to judge side by side. Answers from the two
+    halves take turns, so a partial set still has enough of both."""
+    answers: dict[str, list[ClaimItem]] = {}
+    for c in sorted(claims, key=lambda c: (hashlib.sha256(c.answer_id.encode()).hexdigest(), c.start)):
+        answers.setdefault(c.answer_id, []).append(c)
+    halves = [[a for a in answers.values() if a[0].split == s] for s in ("calibration", "test")]
+    return [c for pair in zip_longest(*halves, fillvalue=[]) for a in pair for c in a]
 
 
 def build_claims(answers: list[Answer], find_subject=None) -> list[ClaimItem]:

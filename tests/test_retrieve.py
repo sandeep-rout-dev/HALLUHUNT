@@ -132,3 +132,17 @@ def test_subject_of_a_sentence_but_not_a_possessor():
     assert r.subject("Taj Mahal Shah Jahan ne banwaya tha.") == "Taj Mahal"
     assert r.subject("ताजमहल आगरा में है।") == "ताजमहल"
     assert r.subject("भारत का सबसे बड़ा बाँध हीराकुंड है।") is None
+
+
+def test_subject_is_none_when_the_name_is_incomplete_or_the_doer():
+    class W(FakeWiki):
+        def first_existing(self, titles, lang="en"):
+            known = {"Gandhi", "Mid Day", "Article", "Ayushman", "Naya", "Quit India Movement", "UPI", "Gujarat"}
+            return next(((t, t) for t in titles if t in known), None)
+
+    subject = Retriever(wiki=W(), use_dense=False, use_rerank=False).subject
+    assert subject("Quit India Movement 8 August 1942 ko shuru hua tha.") == "Quit India Movement"
+    assert subject("UPI 2016 mein launch hua tha.") == "UPI"
+    for s in ["Gandhi ne yeh yojana shuru ki thi.", "Mid Day Meal scheme ka naya naam PM POSHAN hai.", "Naya kanoon 2019 mein aaya.",
+              "Article 512 mein kaha gaya hai.", "Ayushman card 2018 mein aaya tha.", "Gujarat and Goa are states."]:
+        assert subject(s) is None, s

@@ -66,7 +66,7 @@ def detect(text: str) -> LangResult:
 
     if share >= 0.3:
         lang = "hi"
-    elif len(hindi_words) >= 2 or (roman and len(hindi_words) / len(roman) >= 0.2):
+    elif len(hindi_words) >= 2 or (roman and len(hindi_words) / len(roman) >= 0.2) or share >= 0.1:
         lang = "hinglish"
     else:
         lang = "en"
