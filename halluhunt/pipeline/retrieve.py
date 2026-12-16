@@ -61,7 +61,7 @@ def build_queries(claim_text: str, devanagari: str | None = None) -> list[tuple[
     latin = [w for w in content_words(claim_text) if w[0].isascii()]
     deva = [w for w in content_words(devanagari or claim_text) if not w[0].isascii()]
     queries: list[tuple[str, str]] = []
-    if latin:
+    if any(w[0].isalpha() for w in latin):  # "30 दिनों" must not search English Wikipedia for "30"
         queries.append(("en", " ".join(latin[:10])))
     if lang in ("hi", "hinglish") and (deva or latin):
         queries.append(("hi", " ".join((deva + latin)[:10])))

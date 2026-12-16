@@ -163,3 +163,7 @@ def test_context_gives_a_vague_claim_the_right_article():
     assert ctx == [("hi", "ताजमहल"), ("en", "Taj Mahal")]
     assert {p.title for p in r.candidates("The work was finished in 1631.", context=ctx)} == {"ताजमहल", "Taj Mahal"}
     assert {p.title for p in r.candidates("The work was finished in 1631.")} == {"Chess"}
+
+
+def test_a_bare_number_is_not_searched():
+    assert [l for l, _ in build_queries("आवेदन का जवाब 30 दिनों में देना ज़रूरी है।")] == ["hi"]

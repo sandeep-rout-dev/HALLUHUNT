@@ -129,6 +129,9 @@ class Checker:
         if any(p.about_subject for p in evidence):  # the claim's subject has its own article
             return None
         name = topic_of(claim)
-        if not name or len(name.split()) < 2 or any(mentions(p.text, (name,)) for p in evidence):
+        words = name.split() if name else []
+        # Hinglish runs names together ("Hockey World Cup Odisha"), so any two neighbouring words count as a match.
+        pairs = tuple(" ".join(words[i : i + 2]) for i in range(len(words) - 1))
+        if not pairs or any(mentions(p.text, pairs) for p in evidence):
             return None
         return None if self.retriever.name_is_known(name) else name
