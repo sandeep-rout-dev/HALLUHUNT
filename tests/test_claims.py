@@ -72,3 +72,8 @@ def test_lowercase_pronoun_after_clause_split_is_resolved():
     cl = extract_claims(ans)
     assert cl[1].original.startswith("it covers")
     assert cl[1].text.startswith("Ayushman Bharat PM-JAY covers")
+
+
+def test_a_bare_link_is_not_a_claim():
+    assert extract_claims("See https://en.wikipedia.org/wiki/Taj_Mahal_2020 and doi 10.9999/not.real.") == []
+    assert len(extract_claims("Rajasthan is the largest state (https://en.wikipedia.org/wiki/Rajasthan).")) == 1

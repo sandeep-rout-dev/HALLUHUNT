@@ -111,3 +111,13 @@ def test_evidence_must_mention_the_subject():
 
     cands = Retriever(wiki=Tomb(), use_dense=False, use_rerank=False).candidates("Taj Mahal Akbar ne banwaya tha.")
     assert "Akbar's tomb" not in {p.title for p in cands}
+
+
+def test_reference_lists_are_not_evidence():
+    text = ("Bhagat Singh was an Indian revolutionary executed in Lahore in 1931.\n\n== Legacy ==\n"
+            "He is remembered across India as a symbol of courage.\n\n== Bibliography ==\n"
+            "Singh, Bhagat (2007). Bhagat Singh: ideas on freedom, liberty and revolution. Gurgaon.\n")
+    joined = " ".join(split_passages(text))
+    assert "executed" in joined and "courage" in joined and "Gurgaon" not in joined
+    assert "किताब" not in " ".join(split_passages("गोवा भारत का एक बहुत सुंदर और छोटा सा राज्य है।\n\n== सन्दर्भ ==\n"
+                                                  "यह एक किताब का नाम है जो यहाँ नहीं आना चाहिए, बिल्कुल नहीं।\n"))

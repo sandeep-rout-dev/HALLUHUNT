@@ -30,7 +30,7 @@ from .lang import detect
 
 _ABBREV = [
     "Dr", "Mr", "Mrs", "Ms", "Prof", "Sr", "Jr", "St", "Mt", "No", "Nos", "Rs", "Re", "Govt", "Dept", "Art", "Sec",
-    "vs", "etc", "e.g", "i.e", "approx", "Jan", "Feb", "Mar", "Apr", "Jun", "Jul", "Aug", "Sep", "Sept", "Oct",
+    "vs", "etc", "abbr", "lit", "e.g", "i.e", "approx", "Jan", "Feb", "Mar", "Apr", "Jun", "Jul", "Aug", "Sep", "Sept", "Oct",
     "Nov", "Dec", "U.S", "U.K", "Ltd", "Co", "Inc", "Fig", "Vol", "pp", "ca", "c",
 ]
 _ABBREV_RE = re.compile(r"\b(?:" + "|".join(re.escape(a) for a in _ABBREV) + r")\.$", re.IGNORECASE)
@@ -145,8 +145,11 @@ def fact_signals(text: str) -> dict:
     }
 
 
+_REFERENCE = re.compile(r"https?://\S+|\b10\.\d{4,9}/\S+", re.IGNORECASE)
+
+
 def is_checkable(text: str) -> tuple[bool, str]:
-    t = text.strip()
+    t = _REFERENCE.sub("", text).strip()  # links are checked on their own: "See https://..." is not a claim
     if len(t.split()) < 3:
         return False, "too short"
     if t.endswith("?"):

@@ -76,3 +76,19 @@ def test_conflict_trusts_the_article_about_the_subject():
 def test_unresolved_conflict_is_not_enough_evidence():
     v = verify("Akbar built the Taj Mahal.", [FILM, TAJ], scorer=fake_scorer(CONFLICT))
     assert v.label == NEI and "disagrees" in v.reason
+
+
+def test_numbers_are_compared_by_what_they_count():
+    lake = "The lake has a surface area of 250 km2 and 2 islands."
+    assert not numbers_clash("Loktak Lake mein 300 naav hain", lake)
+    assert numbers_clash("It covers 300 km", "It covers 250 km")
+    assert numbers_clash("Har saal 8000 rupaye milte hain", "किसानों को हर साल 6,000 रुपये मिलते हैं")
+    assert not numbers_clash("₹5 lakh ka cover", "health cover of ₹5 lakh per family")
+
+
+def test_quotes_the_most_relevant_of_near_equal_passages():
+    a = Passage("Shah Jahan is listed here.", "Side page", "en", "https://en.wikipedia.org/wiki/S", {"rerank": 0.2})
+    b = Passage(TAJ.text, TAJ.title, TAJ.lang, TAJ.url, {"rerank": 0.9})
+    v = verify("Shah Jahan commissioned the Taj Mahal.", [a, b], scorer=fake_scorer({
+        ("listed", "Shah"): (0.99, 0.01, 0.0), ("commissioned", "Shah"): (0.97, 0.03, 0.0)}))
+    assert v.label == SUPPORTED and v.evidence.title == "Taj Mahal"

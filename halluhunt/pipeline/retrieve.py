@@ -103,7 +103,14 @@ def mentions(text: str, names: tuple[str, ...]) -> bool:
 _SENT = re.compile(r"(?<=[.!?।])\s+")
 
 
+_BACK_MATTER = re.compile(
+    r"\n== ?(?:See also|Notes?|References|Citations|Sources|Bibliography|Works cited|Further reading|External links|"
+    r"Notes and references|सन्दर्भ|संदर्भ|टिप्पणी|टिप्पणियाँ|बाहरी कड़ियाँ|बाहरी कड़ियाँ|इन्हें भी देखें|यह भी देखें) ?==\n"
+    r".*?(?=\n== ?[^=]|\Z)", re.DOTALL | re.IGNORECASE)
+
+
 def split_passages(text: str, size: int = 3, stride: int = 2, max_chars: int = 60000) -> list[str]:
+    text = _BACK_MATTER.sub("\n", text)  # a book title in a reference list is not evidence
     text = re.sub(r"\n=+ .*? =+\n", "\n", text[:max_chars])  # drop section headings
     out: list[str] = []
     for para in [p.strip() for p in text.split("\n") if len(p.strip()) > 40]:
@@ -223,6 +230,10 @@ class Retriever:
                 if titles:
                     return titles
         return []
+
+    def name_is_known(self, name: str) -> bool:
+        """Does Wikipedia (English or Hindi) contain this exact name anywhere?"""
+        return any(self.wiki.search(f'"{name}"', lang, 1) for lang in ("en", "hi"))
 
     def candidates(self, claim_text: str, devanagari: str | None = None) -> list[Passage]:
         seen: set[tuple[str, str]] = set()

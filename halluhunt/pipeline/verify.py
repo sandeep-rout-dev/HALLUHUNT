@@ -28,6 +28,7 @@ import re
 from dataclasses import asdict, dataclass, field
 from functools import lru_cache
 
+from .lexicon import ENGLISH_STOP, HINDI_ROMAN, HINDI_STOP
 from .retrieve import Passage
 
 NLI_MODEL = "MoritzLaurer/mDeBERTa-v3-base-mnli-xnli"
@@ -108,17 +109,46 @@ def _is_year(n: str) -> bool:
     return n.isdigit() and len(n) == 4 and 1000 <= int(n) <= 2100
 
 
-def numbers_clash(claim: str, evidence: str) -> bool:
-    """True when the claim and evidence state numbers of the same kind and none of the claim's appear.
+_UNITS = {  # spellings of the same unit in the three languages
+    "rupee": "₹ rs rs. inr rupee rupees rupaye rupaya रुपये रुपए रुपया", "year": "year years saal sal वर्ष साल वर्षों",
+    "day": "day days din दिन दिनों", "km": "km kilometre kilometres kilometer kilometers किमी किलोमीटर",
+    "km2": "km2 sq वर्ग", "person": "people persons log लोग लोगों", "percent": "% percent प्रतिशत",
+    "metre": "m metre metres meter meters मीटर", "state": "state states rajya राज्य राज्यों",
+    "language": "language languages bhasha भाषा भाषाएँ भाषाओं", "section": "section sections dhara धारा धाराएँ",
+}
+_UNIT_OF = {w: u for u, words in _UNITS.items() for w in words.split()}
+_QUANTITY = re.compile(r"(₹|Rs\.?|INR)?\s*(\d+(?:[.,]\d+)*)\s*((?:lakh|crore|million|billion|लाख|करोड़)(?![\w\u0900-\u097F]))?\s*([^\W\d_][\w\u0900-\u097F]*|%)?",
+                       re.IGNORECASE)
 
-    Years are compared with years, other numbers with other numbers: "400 rooms" vs "commissioned in 1631"
-    is not a clash. A window with no numbers is not a clash either (missing is not the same as different)."""
-    c, e = numbers(claim), numbers(evidence)
-    for kind in (_is_year, lambda n: not _is_year(n)):
-        ck, ek = {n for n in c if kind(n)}, {n for n in e if kind(n)}
-        if ck and ek and not (ck & ek):
-            return True
-    return False
+
+def quantities(text: str) -> dict[str, set[str]]:
+    """Numbers grouped by what they count: "250 km2 ... 300 boats" -> {"km2": {"250"}, "boats": {"300"}}."""
+    out: dict[str, set[str]] = {}
+    for currency, num, scale, word in _QUANTITY.findall(text):
+        n = num.replace(",", "")
+        if _is_year(n) and not currency and not scale:
+            unit = "(year date)"
+        else:
+            unit = "rupee" if currency else _UNIT_OF.get(word.lower(), word.lower())
+        if unit and unit not in ENGLISH_STOP and unit not in HINDI_ROMAN and unit not in HINDI_STOP:
+            out.setdefault(unit, set()).add(n + (f" {scale.lower()}" if scale else ""))
+    return out
+
+
+def clashing_numbers(claim: str, evidence: str) -> tuple[str, set[str], set[str]] | None:
+    """(unit, claim's numbers, evidence's numbers) when both count the same thing and never agree.
+
+    "300 boats" vs "250 sq km" is not a clash, and neither is a passage without numbers: missing is not
+    the same as different."""
+    c, e = quantities(claim), quantities(evidence)
+    for unit in c:
+        if unit in e and not c[unit] & e[unit]:
+            return unit, c[unit], e[unit]
+    return None
+
+
+def numbers_clash(claim: str, evidence: str) -> bool:
+    return clashing_numbers(claim, evidence) is not None
 
 
 CONFLICT_MARGIN = 0.15  # support and contradiction both strong and this close: the evidence disagrees
@@ -144,8 +174,13 @@ def verify(claim: str, evidence: list[Passage], claim_devanagari: str | None = N
         best.append((s, w, p))
 
     def strongest(items):
-        te = max(items, key=lambda x: x[0]["entailment"])
-        tc = max(items, key=lambda x: x[0]["contradiction"])
+        def pick(key: str):
+            # Several passages often score about the same; quote the one the reranker found most relevant.
+            top = max(x[0][key] for x in items)
+            return max((x for x in items if x[0][key] >= top - 0.05),
+                       key=lambda x: (x[2].scores.get("rerank", 0.0), x[0][key]))
+
+        te, tc = pick("entailment"), pick("contradiction")
         return te, tc, te[0]["entailment"], tc[0]["contradiction"]
 
     def conflicting(e_: float, c_: float) -> bool:
@@ -177,8 +212,8 @@ def verify(claim: str, evidence: list[Passage], claim_devanagari: str | None = N
         label, item, reason = CONTRADICTED, top_c, f"evidence contradicts the claim (p={c:.2f})"
     elif clash and e < entail_t:
         label, item, reason = CONTRADICTED, focus, (
-            f"numbers differ: claim says {', '.join(sorted(numbers(claim)))}, "
-            f"evidence says {', '.join(sorted(numbers(focus[1])))}")
+            "numbers differ: claim says {}, evidence says {}".format(
+                *(", ".join(sorted(ns)) for ns in clashing_numbers(claim, focus[1])[1:])))
     else:
         label, item, reason = NEI, focus, f"no window clearly supports or contradicts (entail {e:.2f}, contra {c:.2f})"
 
