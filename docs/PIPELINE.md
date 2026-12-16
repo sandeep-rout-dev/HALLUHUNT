@@ -28,7 +28,7 @@ answer text
 | 2b | Transliteration: compare 2 candidate models on our parallel questions | done: hybrid chosen |
 | 2c | Retrieval: Wikipedia search + hybrid BM25/BGE-M3 + reranker, with caching | done |
 | 2d | Verification with NLI, plus the label mapping | done: 24/28 on the live smoke test |
-| 2e | Taxonomy, citation and legal-section checks, explanations | |
+| 2e | Taxonomy, citation and legal-section checks, explanations | done: 13/14 verdicts and 13/14 mistake types on held-out claims |
 | 2f | Claim-level gold set (hand-labelled) + calibration + evaluation | |
 
 ## Why no LLM, and what it costs us
@@ -88,3 +88,22 @@ What changed, and why:
 - **Network retries.** One dropped connection used to crash the whole check.
 
 Known misses, left for calibration in 2f: a true claim called contradicted (Goa, 1961, Hindi); a true claim called undecided because evidence disagreed (Plassey, 1757); the number rule comparing unrelated numbers (300 boats vs 250 sq km); one false claim left undecided (Chilika Lake in Bihar, Hinglish). Some correct verdicts also cite a weak passage, such as a bibliography line, so evidence choice needs work in 2e.
+
+## Step 2e result: citations, mistake types, explanations
+
+14 new claims were written with their expected verdict and mistake type before running them.
+
+| | English | Hindi | Hinglish | Total | Mistake type |
+|---|---|---|---|---|---|
+| **Held out for 2e** | 5/6 | 4/4 | 4/4 | **13/14** | **13/14** |
+| Claims from 2d (already seen) | 8/10 | 8/9 | 8/9 | 24/28 | not labelled |
+
+No false claim was marked supported. Same warning as in 2d: a smoke test on short claims, not an evaluation. The one held-out miss (a made-up laptop scheme judged with an unrelated page) was fixed afterwards and re-checked by hand, so it no longer counts as held out.
+
+- **Citations** (`citations.py`): links (HTTP), DOIs (doi.org + Crossref title), arXiv ids, and section numbers of the IPC, CrPC, Evidence Act, BNS, BNSS, BSA and Constitution. "Could not check" is never reported as fake. Pasted links are never allowed to reach private or local addresses. Paper *titles* without an id are not checked yet.
+- **Old law, new law** (`laws.py`): 26 IPC and 6 CrPC sections mapped to their BNS / BNSS numbers from the police training academy's correspondence table, plus the common half-update "BNS 302 = murder" (BNS 302 is about hurting religious feelings). An old section is flagged as outdated but the verdict is left alone, because the old code still applies to older offences.
+- **Mistake types** (`taxonomy.py`): wrong date, wrong number, wrong attribution, outdated fact, fake citation, possibly invented entity. Rules, not a model, so each label can be explained.
+- **Explanations** (`explain.py`): templates in the claim's language around a word-for-word quote, plus an expert note for health, legal and money claims. Law details are in English only for now.
+- **Evidence**: reference lists are skipped, the most relevant of several equally strong passages is quoted, and numbers are compared only when they count the same thing.
+
+Known misses: evidence that "disagrees" with a true claim (Konark in Odisha, Plassey in 1757), Goa 1961 in Hindi, Chilika Lake in Bihar in Hinglish. The contradiction score fires too easily; step 2f calibrates it on labelled data instead of hand-tuning it here.

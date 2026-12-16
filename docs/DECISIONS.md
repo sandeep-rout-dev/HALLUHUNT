@@ -31,3 +31,6 @@
 | 27 | Verify whole passages with `mDeBERTa-v3-base-mnli-xnli` | 11/13 vs 9/13 for sentence windows with the 2mil7 model, on identical evidence; single sentences lose their subject | Done |
 | 28 | Evidence must name the claim's subject, and the subject's own article is always read | Passing mentions produced a false "supported", the worst kind of error | Done |
 | 29 | Strong but conflicting evidence means Not enough evidence, unless the subject's article settles it | Rule 4 (honest verdicts) | Done |
+| 30 | Law sections come only from the police academy's correspondence table and cross-checked CrPC tables; unmapped sections are called outdated without guessing the new number | A wrong section number from a hallucination checker would be inexcusable | Done |
+| 31 | Explanations are templates around a word-for-word quote | They cannot invent facts | Done |
+| 32 | "Possibly invented" is a warning on Not enough evidence, never "false" | A gap in Wikipedia looks the same as a made-up name | Done |

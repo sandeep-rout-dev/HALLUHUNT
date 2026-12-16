@@ -2,7 +2,7 @@
 
 HalluHunt hunts down hallucinations in what AI chatbots tell you about India, claim by claim, in English, Hindi and Hinglish, and shows the evidence.
 
-**Status:** Phase 2 (checker pipeline): steps 2a-2d work end to end; 2e-2f are next. Phase 1's questions still need human verification. See `docs/` for research, decisions, guidelines and learning notes.
+**Status:** Phase 2 (checker pipeline): steps 2a-2e work end to end; 2f (evaluation) is in progress. Phase 1's questions still need human verification. See `docs/` for research, decisions, guidelines and learning notes.
 
 ## Setup
 
@@ -19,7 +19,7 @@ Put `HALLUHUNT_CONTACT=<your repo URL>` in a `.env` file: Wikipedia requires con
 from halluhunt.pipeline.checker import Checker
 
 for c in Checker().check("Taj Mahal Akbar ne banwaya tha.").claims:
-    print(c.verdict["label"], "|", c.claim.text, "|", c.verdict["evidence"]["url"])
+    print(c.verdict["label"], c.mistake, "|", c.claim.text, "|", c.explanation["text"])
 ```
 
 `python scripts/live_test.py` runs 28 claims with known answers (about 8 minutes on CPU).
