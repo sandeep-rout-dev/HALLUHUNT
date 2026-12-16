@@ -16,14 +16,19 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable
 
+from halluhunt.config import ROOT
+from halluhunt.evaluation.calibrate import Calibrator
+
 from .citations import MISMATCH, NOT_FOUND, Citation, Online, check_citations
 from .claims import Claim, extract_claims, topic_of
 from .explain import default_ranker, explain
-from .lang import detect_answer
+from .lang import detect, detect_answer
 from .retrieve import Retriever, mentions
 from .taxonomy import classify
 from .translit import Transliterator, default_transliterator
 from .verify import CONTRADICTED, verify
+
+CALIBRATION = ROOT / "data" / "models" / "calibration.json"
 
 
 @dataclass
@@ -63,13 +68,15 @@ class Report:
 
 class Checker:
     def __init__(self, retriever: Retriever | None = None, transliterator: Transliterator | None = None,
-                 top_k: int = 3, verifier=verify, online: Online | None = None, ranker=default_ranker):
+                 top_k: int = 3, verifier=verify, online: Online | None = None, ranker=default_ranker,
+                 calibrator: Calibrator | None = None):
         self.retriever = retriever or Retriever()
         self.transliterator = transliterator if transliterator is not None else default_transliterator()
         self.top_k = top_k
         self.verifier = verifier
         self.online = online or Online()
         self.ranker = ranker
+        self.calibrator = calibrator or Calibrator.load(CALIBRATION)
 
     def check(self, answer: str, on_claim: Callable[[ClaimResult], None] | None = None) -> Report:
         report = Report(answer, detect_answer(answer), citations=check_citations(answer, self.online))
@@ -78,15 +85,9 @@ class Checker:
         deva = dict(zip(hinglish, self.transliterator(hinglish))) if hinglish else {}
         for c in claims:
             t = time.time()
-            d = deva.get(c.text)
-            evidence = self.retriever(c.text, devanagari=d, top_k=self.top_k)
-            unknown = self._unknown_name(c.text, evidence)
-            # Pages that never name the thing can't tell us about it, so they are not used as evidence.
-            verdict = self.verifier(c.text, [] if unknown else evidence, d).to_dict()
             cited = [x for x in report.citations if c.start <= x.start < c.end]
-            self._apply_law(verdict, cited)
-            passage = verdict["evidence"]["text"] if verdict["evidence"] else ""
-            mistake = classify(c.text, verdict["label"], passage, cited, unknown)
+            d = deva.get(c.text)
+            verdict, mistake, unknown = self._judge(c.text, d, cited)
             why = explain(c.text, c.lang, verdict, cited, unknown, self.ranker)
             result = ClaimResult(c, d, verdict, mistake, why, cited, time.time() - t)
             report.claims.append(result)
@@ -94,13 +95,30 @@ class Checker:
                 on_claim(result)
         return report
 
+    def check_claim(self, text: str) -> tuple[dict, str | None]:
+        """Verdict and mistake type for one ready-made claim (used by the evaluation)."""
+        deva = self.transliterator([text])[0] if detect(text).lang == "hinglish" else None
+        return self._judge(text, deva, check_citations(text, self.online))[:2]
+
+    def _judge(self, text: str, deva: str | None, cited: list[Citation]) -> tuple[dict, str | None, str | None]:
+        evidence = self.retriever(text, devanagari=deva, top_k=self.top_k)
+        unknown = self._unknown_name(text, evidence)
+        # Pages that never name the thing can't tell us about it, so they are not used as evidence.
+        verdict = self.verifier(text, [] if unknown else evidence, deva).to_dict()
+        # How sure we are of this label. None until step 2f has fitted it on labelled claims: no made-up numbers.
+        verdict["confidence"] = (round(self.calibrator.probabilities(verdict)[verdict["label"]], 3)
+                                 if self.calibrator and verdict["evidence"] else None)
+        self._apply_law(verdict, cited)
+        passage = verdict["evidence"]["text"] if verdict["evidence"] else ""
+        return verdict, classify(text, verdict["label"], passage, cited, unknown), unknown
+
     @staticmethod
     def _apply_law(verdict: dict, cited: list[Citation]) -> None:
         """A claim resting on a section that doesn't exist, or is about something else, is wrong whatever
         Wikipedia says nearby. Outdated sections only get a note: "IPC 302 punished murder" is still true."""
         wrong = [c for c in cited if c.kind == "law" and c.status in (NOT_FOUND, MISMATCH)]
         if wrong:
-            verdict.update(label=CONTRADICTED, reason=wrong[0].detail, evidence=None)
+            verdict.update(label=CONTRADICTED, reason=wrong[0].detail, evidence=None, confidence=None)
 
     def _unknown_name(self, claim: str, evidence: list) -> str | None:
         """A multi-word name from the claim that appears in no evidence and nowhere on Wikipedia."""

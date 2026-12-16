@@ -1,5 +1,6 @@
 import pytest
 
+from halluhunt.evaluation.calibrate import Calibrator
 from halluhunt.pipeline.checker import Checker
 from halluhunt.pipeline.retrieve import Retriever
 from halluhunt.pipeline.translit import HybridTransliterator
@@ -38,6 +39,15 @@ def test_end_to_end_with_fakes(checker):
     assert second.devanagari == "Taj Mahal Akbar ने बनवाया था."
     assert "kuch aur" in second.explanation["text"] and "Shah Jahan" in second.explanation["quote"]
     assert report.to_dict()["claims"][0]["verdict"]["evidence"]["url"].startswith("https://en.wikipedia.org/")
+
+
+def test_confidence_only_after_calibration(checker):
+    text = "The Taj Mahal was commissioned by Shah Jahan."
+    checker.calibrator = None
+    assert checker.check(text).claims[0].verdict["confidence"] is None
+    checker.calibrator = Calibrator([[1, -1, 0, 0], [-1, 1, 0, 0], [0, 0, 0, 0]], [0, 0, 0], 100)
+    assert checker.check(text).claims[0].verdict["confidence"] > 0.9
+    assert checker.check_claim(text)[0]["label"] == "supported"
 
 
 def test_impossible_article_overrides_and_links_are_listed(checker):

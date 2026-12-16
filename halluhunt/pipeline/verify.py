@@ -62,6 +62,7 @@ class Verdict:
     numbers_clash: bool
     evidence: Evidence | None
     reason: str
+    relevance: float = 0.0  # reranker score of the quoted evidence; a feature for calibration
     all_scores: list[dict] = field(default_factory=list)
 
     def to_dict(self) -> dict:
@@ -217,5 +218,5 @@ def verify(claim: str, evidence: list[Passage], claim_devanagari: str | None = N
     else:
         label, item, reason = NEI, focus, f"no window clearly supports or contradicts (entail {e:.2f}, contra {c:.2f})"
 
-    return Verdict(label, round(e, 4), round(c, 4), clash, ev(item), reason,
+    return Verdict(label, round(e, 4), round(c, 4), clash, ev(item), reason, item[2].scores.get("rerank", 0.0),
                    [{"window": w[:160], "title": p.title, **{k: round(v, 3) for k, v in s.items()}} for s, w, p in scored])

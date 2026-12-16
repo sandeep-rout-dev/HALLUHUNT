@@ -21,6 +21,7 @@ from halluhunt.dataset.checks import run_checks
 from halluhunt.dataset.schema import (
     AnswerType, Category, Difficulty, Lang, QuestionGroup, SensitiveDomain, Status, TrapType, SNIPPET_MAX_CHARS,
 )
+from halluhunt.evaluation import claimset
 from halluhunt.dataset.store import DEFAULT_DATA_DIR, delete_group, load_groups, next_id, save_group
 
 STATIC = Path(__file__).parent / "static"
@@ -179,6 +180,40 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
             return agreement.agreement_report(agreement.load_labels(data, a), agreement.load_labels(data, b))
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
+
+    # ---- claim labelling for the checker's gold set ----
+
+    @app.get("/api/claims/{annotator}")
+    def claim_queue(annotator: str) -> dict:
+        """Claims to label, with only this annotator's labels. The checker's verdict and the chatbot's name are
+        left out on purpose: either could sway the label."""
+        try:
+            mine = claimset.load_labels(data, annotator)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        answers = {a.id: a for a in claimset.load_answers(data)}
+        sources = {g.id: [{"url": s.url, "title": s.title} for s in g.sources] for g in all_groups()}
+        items = []
+        for c in claimset.labelling_order(claimset.load_claims(data)):
+            a = answers[c.answer_id]
+            items.append({"id": c.id, "lang": c.lang, "question": a.question, "answer": a.answer, "start": c.start,
+                          "end": c.end, "text": c.text, "sources": sources.get(c.group_id, []),
+                          "label": mine[c.id].model_dump() if c.id in mine else None})
+        return {"items": items}
+
+    @app.put("/api/claims/{annotator}/{claim_id}")
+    def save_claim_label(annotator: str, claim_id: str, payload: dict) -> dict:
+        if claim_id not in {c.id for c in claimset.load_claims(data)}:
+            raise HTTPException(404, f"no claim {claim_id}")
+        try:
+            label = claimset.ClaimLabel.model_validate({**payload, "claim_id": claim_id, "annotator": annotator})
+            claimset.save_label(data, label)
+        except ValidationError as exc:
+            raise HTTPException(422, [{"field": "label", "message": e["msg"].removeprefix("Value error, ")}
+                                      for e in exc.errors()]) from exc
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return label.model_dump()
 
     return app
 
