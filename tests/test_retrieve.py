@@ -23,6 +23,9 @@ class FakeWiki:
     def first_existing(self, titles, lang="en"):
         return next(((t, t) for t in titles if (lang, t) in self.pages), None)
 
+    def counterpart(self, title, lang, to):
+        return {"ताजमहल": "Taj Mahal"}.get(title)
+
     @staticmethod
     def url(title, lang="en"):
         return f"https://{lang}.wikipedia.org/wiki/{title}"
@@ -146,3 +149,17 @@ def test_subject_is_none_when_the_name_is_incomplete_or_the_doer():
     for s in ["Gandhi ne yeh yojana shuru ki thi.", "Mid Day Meal scheme ka naya naam PM POSHAN hai.", "Naya kanoon 2019 mein aaya.",
               "Article 512 mein kaha gaya hai.", "Ayushman card 2018 mein aaya tha.", "Gujarat and Goa are states."]:
         assert subject(s) is None, s
+
+
+def test_context_gives_a_vague_claim_the_right_article():
+    class Vague(FakeWiki):
+        pages = {**FakeWiki.pages, ("en", "Chess"): "The chess tournament was finished in 1631 after many long and slow games."}
+
+        def search(self, query, lang="en", limit=3):
+            return [t for (l, t) in self.pages if l == lang and t.split()[0] in query] or (["Chess"] if lang == "en" else [])
+
+    r = Retriever(wiki=Vague(), use_dense=False, use_rerank=False)
+    ctx = r.context("ताजमहल किसने बनवाया?", "ताजमहल शाहजहाँ ने बनवाया था।")
+    assert ctx == [("hi", "ताजमहल"), ("en", "Taj Mahal")]
+    assert {p.title for p in r.candidates("The work was finished in 1631.", context=ctx)} == {"ताजमहल", "Taj Mahal"}
+    assert {p.title for p in r.candidates("The work was finished in 1631.")} == {"Chess"}

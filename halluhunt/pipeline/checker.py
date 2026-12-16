@@ -78,16 +78,18 @@ class Checker:
         self.ranker = ranker
         self.calibrator = calibrator or Calibrator.load(CALIBRATION)
 
-    def check(self, answer: str, on_claim: Callable[[ClaimResult], None] | None = None) -> Report:
+    def check(self, answer: str, on_claim: Callable[[ClaimResult], None] | None = None, question: str = "") -> Report:
+        """Check an answer. Passing the question it replied to helps find the right evidence."""
         report = Report(answer, detect_answer(answer), citations=check_citations(answer, self.online))
         claims = extract_claims(answer, find_subject=self.retriever.subject)
         hinglish = [c.text for c in claims if c.lang == "hinglish"]
         deva = dict(zip(hinglish, self.transliterator(hinglish))) if hinglish else {}
+        context = self.retriever.context(question, answer) if claims else []
         for c in claims:
             t = time.time()
             cited = [x for x in report.citations if c.start <= x.start < c.end]
             d = deva.get(c.text)
-            verdict, mistake, unknown = self._judge(c.text, d, cited)
+            verdict, mistake, unknown = self._judge(c.text, d, cited, context)
             why = explain(c.text, c.lang, verdict, cited, unknown, self.ranker)
             result = ClaimResult(c, d, verdict, mistake, why, cited, time.time() - t)
             report.claims.append(result)
@@ -95,13 +97,15 @@ class Checker:
                 on_claim(result)
         return report
 
-    def check_claim(self, text: str) -> tuple[dict, str | None]:
+    def check_claim(self, text: str, question: str = "", answer: str = "") -> tuple[dict, str | None]:
         """Verdict and mistake type for one ready-made claim (used by the evaluation)."""
         deva = self.transliterator([text])[0] if detect(text).lang == "hinglish" else None
-        return self._judge(text, deva, check_citations(text, self.online))[:2]
+        context = self.retriever.context(question, answer) if question or answer else []
+        return self._judge(text, deva, check_citations(text, self.online), context)[:2]
 
-    def _judge(self, text: str, deva: str | None, cited: list[Citation]) -> tuple[dict, str | None, str | None]:
-        evidence = self.retriever(text, devanagari=deva, top_k=self.top_k)
+    def _judge(self, text: str, deva: str | None, cited: list[Citation],
+               context: list[tuple[str, str]]) -> tuple[dict, str | None, str | None]:
+        evidence = self.retriever(text, devanagari=deva, top_k=self.top_k, context=context)
         unknown = self._unknown_name(text, evidence)
         # Pages that never name the thing can't tell us about it, so they are not used as evidence.
         verdict = self.verifier(text, [] if unknown else evidence, deva).to_dict()

@@ -89,6 +89,12 @@ class Wiki:
                 return t, final
         return None
 
+    def counterpart(self, title: str, lang: str, to: str) -> str | None:
+        """The same article in another language's Wikipedia, if there is one."""
+        pages = self._get(lang, {"action": "query", "prop": "langlinks", "lllang": to, "redirects": "1",
+                                 "titles": title}).get("query", {}).get("pages", [])
+        return next((link["title"] for p in pages for link in p.get("langlinks", [])), None)
+
     def extracts(self, titles: list[str], lang: str = "en") -> dict[str, str]:
         """Plain text of each page (TextExtracts allows one full extract per request)."""
         out: dict[str, str] = {}

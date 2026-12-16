@@ -55,7 +55,7 @@ def through_outages(check, pause: float = 30, give_up_after: float = 3 * 3600):
             waited += pause or 1
 
 
-def predict(claims: list[cs.ClaimItem], variant: str, checker) -> None:
+def predict(claims: list[cs.ClaimItem], answers: dict[str, cs.Answer], variant: str, checker) -> None:
     done = load_predictions(variant)
     BUILD.mkdir(exist_ok=True)
     with predictions_path(variant).open("a", encoding="utf-8", newline="\n") as fh:
@@ -63,7 +63,8 @@ def predict(claims: list[cs.ClaimItem], variant: str, checker) -> None:
             # The claim's text is stored too: if the claims are rebuilt, stale predictions are redone.
             if c.id in done and done[c.id]["text"] == c.text:
                 continue
-            verdict, mistake = through_outages(lambda: checker.check_claim(c.text))
+            verdict, mistake = through_outages(
+                lambda: checker.check_claim(c.text, answers[c.answer_id].question, answers[c.answer_id].answer))
             verdict.pop("all_scores", None)
             fh.write(json.dumps({"id": c.id, "text": c.text, "verdict": verdict, "mistake": mistake}, ensure_ascii=False) + "\n")
             fh.flush()
@@ -120,6 +121,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("progress")
     p = sub.add_parser("predict")
     p.add_argument("--no-translit", action="store_true", help="ablation: leave Hinglish as it is")
+    p.add_argument("--half", choices=["calibration", "test", "both"], default="both",
+                   help="while improving the checker, look at the calibration half only")
     p = sub.add_parser("report")
     p.add_argument("annotator", help="the person whose labels count as the truth for the test half")
     p.add_argument("--practice", nargs="*", default=[], help="label files for calibration, later ones win")
@@ -154,7 +157,9 @@ def main(argv: list[str] | None = None) -> int:
         from halluhunt.pipeline.translit import Identity
 
         checker = Checker(transliterator=Identity()) if args.no_translit else Checker()
-        predict(claims, "no_translit" if args.no_translit else "full", checker)
+        claims = [c for c in claims if args.half in ("both", c.split)]
+        answers = {a.id: a for a in cs.load_answers(args.data)}
+        predict(claims, answers, "no_translit" if args.no_translit else "full", checker)
         return 0
     if args.cmd == "agreement":
         a, b = cs.load_labels(args.data, args.a), cs.load_labels(args.data, args.b)
