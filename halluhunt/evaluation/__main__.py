@@ -119,7 +119,9 @@ def main(argv: list[str] | None = None) -> int:
         if labelled and cs.load_claims(args.data):
             print("refusing: claims are already labelled, and rebuilding them could detach the labels")
             return 1
-        cs.save_claims(args.data, cs.build_claims(cs.load_answers(args.data)))
+        from halluhunt.pipeline.retrieve import Retriever
+
+        cs.save_claims(args.data, cs.build_claims(cs.load_answers(args.data), Retriever().subject))
 
     claims = cs.load_claims(args.data)
     if args.cmd in ("claims", "progress"):

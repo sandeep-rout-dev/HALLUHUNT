@@ -231,6 +231,18 @@ class Retriever:
                     return titles
         return []
 
+    def subject(self, sentence: str) -> str | None:
+        """What a sentence is about: its longest opening that is a Wikipedia title, in the sentence's own words.
+
+        Not if the name goes on ("Article 512", "Bhubaneswar and Rourkela") or a possessive follows: "भारत का
+        सबसे बड़ा बाँध ..." is not about India."""
+        lang = "hi" if detect(sentence).lang == "hi" else "en"
+        found = self.wiki.first_existing(subject_candidates(sentence), lang)
+        if not found:
+            return None
+        after = sentence.partition(found[0])[2]
+        return None if re.match(r"\s*(?:['’]s|of|and|ka|ki|ke|aur|का|की|के|और|\d+)(?![\w\u0900-\u097F])", after) else found[0]
+
     def name_is_known(self, name: str) -> bool:
         """Does Wikipedia (English or Hindi) contain this exact name anywhere?"""
         return any(self.wiki.search(f'"{name}"', lang, 1) for lang in ("en", "hi"))

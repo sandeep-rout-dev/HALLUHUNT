@@ -19,15 +19,21 @@ SYSTEM = ("Answer in the same language and script as the question. Reply in 2 to
           "text, with no lists or headings.")
 
 
-def ask(client: httpx.Client, model: str, question: str) -> str:
+# Left to themselves both models answered only 7 of 32 Hinglish questions in Hinglish (17 in Hindi script, 8 in
+# English), which left almost no Hinglish claims to test the checker on. So for Hinglish we ask explicitly.
+HINGLISH = (" The question is in Hinglish: Hindi written in English letters. Reply in Hinglish too, using only English "
+            "letters, for example: 'Yeh yojana 2015 mein shuru hui thi.' Do not use Devanagari and do not reply in English.")
+
+
+def ask(client: httpx.Client, model: str, question: str, system: str = SYSTEM) -> str:
     """One answer, or "" if the model gave nothing usable."""
     body = {"model": model, "stream": False, "options": {"temperature": 0.3, "seed": 7, "num_predict": 300}}
     if model.startswith("deepseek-r1"):
         # This model ignores "think": False and spends every token reasoning. Handing it an already closed
         # thinking block makes it answer directly.
-        body |= {"raw": True, "prompt": f"{SYSTEM}<｜User｜>{question}<｜Assistant｜><think>\n\n</think>\n\n"}
+        body |= {"raw": True, "prompt": f"{system}<｜User｜>{question}<｜Assistant｜><think>\n\n</think>\n\n"}
     else:
-        body |= {"system": SYSTEM, "prompt": question, "think": False}
+        body |= {"system": system, "prompt": question, "think": False}
     r = client.post(f"{OLLAMA}/api/generate", json=body)
     r.raise_for_status()
     data = r.json()
@@ -55,7 +61,7 @@ def collect(data_dir: Path, models: list[str], fraction: float, client: httpx.Cl
                 if aid in done:
                     continue
                 question = by_id[gid].questions[lang]
-                text = ask(client, model, question)
+                text = ask(client, model, question, SYSTEM + (HINGLISH if lang is Lang.HINGLISH else ""))
                 if not text:
                     log(f"{aid}: empty answer from {model}, skipped")
                     continue

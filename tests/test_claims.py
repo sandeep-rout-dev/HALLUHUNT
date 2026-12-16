@@ -77,3 +77,59 @@ def test_lowercase_pronoun_after_clause_split_is_resolved():
 def test_a_bare_link_is_not_a_claim():
     assert extract_claims("See https://en.wikipedia.org/wiki/Taj_Mahal_2020 and doi 10.9999/not.real.") == []
     assert len(extract_claims("Rajasthan is the largest state (https://en.wikipedia.org/wiki/Rajasthan).")) == 1
+
+
+def resolved(text, **kw):
+    return [c.text for c in extract_claims(text, **kw)]
+
+
+def test_a_cut_off_clause_gets_its_subject_back():
+    assert resolved("INS Vikrant was commissioned in 2022 and was built by the Cochin Shipyard Limited.") == [
+        "INS Vikrant was commissioned in 2022", "INS Vikrant was built by the Cochin Shipyard Limited."]
+    assert resolved("The uprising started in Meerut and then quickly moved to Delhi.")[1] == (
+        "The uprising then quickly moved to Delhi.")
+
+
+def test_english_articles_are_not_hindi_verbs():
+    text = "The conflict involved Indian soldiers and civilians across the many regions of the country."
+    assert resolved(text) == [text]
+
+
+def test_dates_are_never_the_topic():
+    out = resolved("The Make in India initiative was launched on September 25, 2014. It was introduced by the Government of India.")
+    assert out[1] == "Make in India was introduced by the Government of India."
+    assert resolved("The first IIT to be established was IIT Kharagpur. Its campus is in West Bengal.")[1] == (
+        "IIT Kharagpur's campus is in West Bengal.")
+
+
+def test_hindi_and_hinglish_references_use_the_found_subject():
+    dam = lambda sentence: "हीराकुंड बाँध"  # noqa: E731
+    out = resolved("हीराकुंड बाँध महानदी पर बना है। यह बाँध ओडिशा में है। इसका निर्माण 1957 में पूरा हुआ। यह आंकड़ा सही है।", find_subject=dam)
+    assert out[1:] == ["हीराकुंड बाँध ओडिशा में है।", "हीराकुंड बाँध का निर्माण 1957 में पूरा हुआ।", "यह आंकड़ा सही है।"]
+    out = resolved("Hirakud Dam Mahanadi par bana hai. Iska nirman 1957 mein poora hua tha.", find_subject=lambda s: "Hirakud Dam")
+    assert out[1] == "Hirakud Dam ka nirman 1957 mein poora hua tha."
+
+
+def test_hindi_initials_do_not_end_a_sentence():
+    assert len(resolved("समिति के अध्यक्ष का नाम एल. के. झा था।")) == 1
+
+
+def test_unsafe_substitutions_are_not_made():
+    for first, second in [
+        ("Konark Sun Temple was built by King Narasimhadeva.", "He commissioned the temple in the 13th century."),
+        ("Bhubaneswar and Rourkela hosted the 2023 Hockey World Cup.", "The tournament took place in January 2023."),
+        ("Bhubaneswar hosted the 2023 Hockey World Cup.", "The tournament took place in January 2023."),
+        ("Gujarat is the state with the longest coastline.", "This makes Gujarat a significant maritime state."),
+        ("Bhubaneswar hosted the 2023 Hockey World Cup.", "It was the first time the event was held in two cities."),
+    ]:
+        assert resolved(f"{first} {second}")[-1] == second
+
+
+def test_general_noun_is_filled_in_when_introduced():
+    assert resolved("Mawsynram is a village in Meghalaya. This village is very wet.")[1] == "Mawsynram is very wet."
+    amend = resolved("संविधान संशोधन 1988 में हुआ। यह संशोधन 1989 में लागू हुआ।", find_subject=lambda s: "संविधान संशोधन")
+    assert amend[1] == "संविधान संशोधन 1989 में लागू हुआ।"
+
+
+def test_joined_initials_do_not_end_a_sentence():
+    assert len(resolved("The chairman was Dr. B.R. Ambedkar of Maharashtra.")) == 1

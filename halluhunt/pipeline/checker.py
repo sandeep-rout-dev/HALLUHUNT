@@ -80,7 +80,7 @@ class Checker:
 
     def check(self, answer: str, on_claim: Callable[[ClaimResult], None] | None = None) -> Report:
         report = Report(answer, detect_answer(answer), citations=check_citations(answer, self.online))
-        claims = extract_claims(answer)
+        claims = extract_claims(answer, find_subject=self.retriever.subject)
         hinglish = [c.text for c in claims if c.lang == "hinglish"]
         deva = dict(zip(hinglish, self.transliterator(hinglish))) if hinglish else {}
         for c in claims:

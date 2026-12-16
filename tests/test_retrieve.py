@@ -121,3 +121,14 @@ def test_reference_lists_are_not_evidence():
     assert "executed" in joined and "courage" in joined and "Gurgaon" not in joined
     assert "किताब" not in " ".join(split_passages("गोवा भारत का एक बहुत सुंदर और छोटा सा राज्य है।\n\n== सन्दर्भ ==\n"
                                                   "यह एक किताब का नाम है जो यहाँ नहीं आना चाहिए, बिल्कुल नहीं।\n"))
+
+
+def test_subject_of_a_sentence_but_not_a_possessor():
+    class W(FakeWiki):
+        def first_existing(self, titles, lang="en"):
+            return next(((t, t) for t in titles if t in {"Taj Mahal", "भारत", "ताजमहल"}), None)
+
+    r = Retriever(wiki=W(), use_dense=False, use_rerank=False)
+    assert r.subject("Taj Mahal Shah Jahan ne banwaya tha.") == "Taj Mahal"
+    assert r.subject("ताजमहल आगरा में है।") == "ताजमहल"
+    assert r.subject("भारत का सबसे बड़ा बाँध हीराकुंड है।") is None

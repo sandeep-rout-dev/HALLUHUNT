@@ -42,7 +42,8 @@ class ClaimItem(BaseModel):
     id: str  # "<answer id>-c01"
     answer_id: str
     group_id: str
-    lang: str  # language of the question
+    lang: str  # language the claim is written in; chatbots often answer a Hinglish question in another one
+    question_lang: str
     text: str  # with pronouns resolved: what the checker verifies
     original: str
     start: int
@@ -129,12 +130,13 @@ def labelling_order(claims: list[ClaimItem]) -> list[ClaimItem]:
     return sorted(claims, key=lambda c: (hashlib.sha256(c.answer_id.encode()).hexdigest(), c.start))
 
 
-def build_claims(answers: list[Answer]) -> list[ClaimItem]:
+def build_claims(answers: list[Answer], find_subject=None) -> list[ClaimItem]:
     from halluhunt.pipeline.claims import extract_claims
 
     out = []
     for a in sorted(answers, key=lambda a: a.id):
-        for i, c in enumerate(extract_claims(a.answer), 1):
-            out.append(ClaimItem(id=f"{a.id}-c{i:02d}", answer_id=a.id, group_id=a.group_id, lang=a.lang, text=c.text,
+        for i, c in enumerate(extract_claims(a.answer, find_subject=find_subject), 1):
+            out.append(ClaimItem(id=f"{a.id}-c{i:02d}", answer_id=a.id, group_id=a.group_id, lang=c.lang,
+                                 question_lang=a.lang, text=c.text,
                                  original=c.original, start=c.start, end=c.end, split=split_of(a.group_id)))
     return out
