@@ -35,6 +35,7 @@ class Passage:
     lang: str
     url: str
     scores: dict = field(default_factory=dict)
+    about_subject: bool = False  # from the article about the claim's subject, not a passing mention elsewhere
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -65,6 +66,36 @@ def build_queries(claim_text: str, devanagari: str | None = None) -> list[tuple[
     if lang in ("hi", "hinglish") and (deva or latin):
         queries.append(("hi", " ".join((deva + latin)[:10])))
     return queries
+
+
+def subject_candidates(text: str, max_words: int = 6) -> list[str]:
+    """Openings of the claim that could be an article title, longest first.
+
+    In all three languages the subject usually comes first, so the longest opening that is a real Wikipedia
+    title names what the claim is about: "Taj Mahal Akbar ne ..." -> "Taj Mahal Akbar" (no article) ->
+    "Taj Mahal" (article). This needs no capital letters, so it works for Devanagari too."""
+    words = [w.strip(".,;:!?।\"'()") for w in text.split()]
+    words = [w for w in words if w]
+    while words and words[0].lower() in ENGLISH_STOP:
+        words = words[1:]
+    out = []
+    for n in range(min(max_words, len(words)), 0, -1):
+        last = words[n - 1]
+        if last.lower() in ENGLISH_STOP or last.lower() in HINDI_ROMAN or last in HINDI_STOP:
+            continue  # titles don't end in "was", "ne" or "में"
+        if n == 1 and last.isascii() and not last[0].isupper():
+            continue
+        out.append(" ".join(words[:n]))
+    return out
+
+
+def mentions(text: str, names: tuple[str, ...]) -> bool:
+    """Does the text name the subject? Spaces are ignored: Hindi writes both "ताजमहल" and "ताज महल".
+
+    Text that never names the subject can't be evidence about it: "Akbar began its construction", from the
+    page on Akbar's own tomb, must not support "Akbar built the Taj Mahal"."""
+    flat = re.sub(r"\s+", "", text).lower()
+    return any(re.sub(r"\s+", "", re.sub(r" \(.*\)$", "", n)).lower() in flat for n in names)
 
 
 # ----------------------------------------------------------------- passages
@@ -183,10 +214,10 @@ class Retriever:
 
     def search(self, query: str, lang: str) -> list[str]:
         """Wikipedia search needs every word to match, so one odd word ("instalments") can return nothing.
-        Relax step by step: full query -> names and numbers only -> first three words."""
+        Relax step by step: full query -> names and numbers only -> first three, two, then one word(s)."""
         words = query.split()
         names = [w for w in words if w[0].isupper() or w[0].isdigit() or not w.isascii()]
-        for q in dict.fromkeys([query, " ".join(names), " ".join(words[:3])]):
+        for q in dict.fromkeys([query, " ".join(names), *(" ".join(words[:n]) for n in (3, 2, 1))]):
             if q.strip():
                 titles = self.wiki.search(q, lang, self.pages_per_query)
                 if titles:
@@ -197,11 +228,17 @@ class Retriever:
         seen: set[tuple[str, str]] = set()
         passages: list[Passage] = []
         for lang, query in build_queries(claim_text, devanagari):
-            titles = [t for t in self.search(query, lang) if (lang, t) not in seen]
+            found = self.wiki.first_existing(
+                subject_candidates(devanagari if lang == "hi" and devanagari else claim_text), lang)
+            subject = found[1] if found else None
+            batch: list[Passage] = []
+            titles = [t for t in dict.fromkeys(([subject] if subject else []) + self.search(query, lang))
+                      if (lang, t) not in seen]
             seen.update((lang, t) for t in titles)
             for title, text in self.wiki.extracts(titles, lang).items():
                 url = self.wiki.url(title, lang)
-                passages += [Passage(p, title, lang, url) for p in split_passages(text)]
+                batch += [Passage(p, title, lang, url, about_subject=title == subject) for p in split_passages(text)]
+            passages += [p for p in batch if not found or p.about_subject or mentions(p.text, found)]
         return passages
 
     def __call__(self, claim_text: str, devanagari: str | None = None, top_k: int = 3) -> list[Passage]:

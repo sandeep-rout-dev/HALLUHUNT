@@ -34,10 +34,30 @@ CASES = [
 ]
 
 
-def main() -> int:
-    sys.stdout.reconfigure(encoding="utf-8")
-    checker, rows = Checker(), []
-    for lang, text, want in CASES:
+# Held out: written before the checker was ever run on them, to see whether fixes generalise.
+HELD_OUT = [
+    ("en", "The Konark Sun Temple is in Odisha.", S),
+    ("en", "The Konark Sun Temple is in Kerala.", C),
+    ("en", "The Battle of Plassey was fought in 1757.", S),
+    ("en", "The Battle of Plassey was fought in 1857.", C),
+    ("en", "The Hirakud Dam has 52 security cameras.", N),
+    ("hi", "हीराकुंड बाँध महानदी पर बना है।", S),
+    ("hi", "हीराकुंड बाँध गंगा नदी पर बना है।", C),
+    ("hi", "गोवा 1961 में पुर्तगाली शासन से मुक्त हुआ।", S),
+    ("hi", "भगत सिंह को 1947 में फाँसी दी गई थी।", C),
+    ("hi", "लोकटक झील में 300 नावें हैं।", N),
+    ("hinglish", "Hirakud Dam Mahanadi par bana hai.", S),
+    ("hinglish", "Hirakud Dam Ganga nadi par bana hai.", C),
+    ("hinglish", "Loktak Lake Manipur mein hai.", S),
+    ("hinglish", "Bhagat Singh ko 1947 mein phaansi di gayi thi.", C),
+    ("hinglish", "Loktak Lake mein 300 naav hain.", N),
+]
+
+
+def run(name: str, cases: list, checker: Checker) -> list[dict]:
+    rows = []
+    print(f"\n===== {name} =====", flush=True)
+    for lang, text, want in cases:
         t = time.time()
         report = checker.check(text)
         if len(report.claims) != 1:
@@ -55,9 +75,16 @@ def main() -> int:
     for lang in ("en", "hi", "hinglish"):
         sub = [r for r in rows if r["lang"] == lang]
         print(f"{lang:8} {sum(r['ok'] for r in sub)}/{len(sub)}")
-    print(f"total    {sum(r['ok'] for r in rows)}/{len(rows)}")
+    print(f"total    {sum(r['ok'] for r in rows)}/{len(rows)}", flush=True)
+    return rows
+
+
+def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
+    checker = Checker()
+    out = {"development": run("development", CASES, checker), "held_out": run("held out", HELD_OUT, checker)}
     Path("build").mkdir(exist_ok=True)
-    Path("build/live_test.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
+    Path("build/live_test.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     return 0
 
 

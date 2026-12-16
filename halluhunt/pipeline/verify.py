@@ -1,10 +1,10 @@
 """Verification: is a claim Supported, Contradicted, or is there Not enough evidence?
 
 For each claim:
-1. Cut the top evidence passages into small windows (about 2 sentences), so
-   the model compares the claim with one focused piece of text, not a long
-   paragraph.
-2. A multilingual NLI model scores every (window, claim) pair:
+1. Take the top evidence passages whole (about 3 sentences). Cutting them
+   into single sentences scored worse: "It was commissioned ..." loses its
+   subject and gets read as contradicting unrelated claims.
+2. A multilingual NLI model scores every (passage, claim) pair:
    P(entailment), P(neutral), P(contradiction). For Hinglish claims both the
    original and the Devanagari version are scored, and the more decisive one
    is kept.
@@ -14,7 +14,9 @@ For each claim:
 4. Decision rule (placeholder thresholds, calibrated in step 2f):
    Supported if max entailment >= 0.6 and beats max contradiction;
    Contradicted if max contradiction >= 0.6, or the numbers disagree while
-   entailment is low; otherwise Not enough evidence.
+   entailment is low; otherwise Not enough evidence. If support and
+   contradiction are both strong and nearly equal, only the article about the
+   claim's subject counts; if that disagrees too, Not enough evidence.
 
 The verdict always carries the evidence window it was based on, so it can be
 shown and explained.
@@ -28,13 +30,12 @@ from functools import lru_cache
 
 from .retrieve import Passage
 
-NLI_MODEL = "MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7"
+NLI_MODEL = "MoritzLaurer/mDeBERTa-v3-base-mnli-xnli"
 SUPPORTED, CONTRADICTED, NEI = "supported", "contradicted", "not_enough_evidence"
 
 ENTAIL_T = 0.6
 CONTRA_T = 0.6
 
-_SENT = re.compile(r"(?<=[.!?।])\s+")
 _NUM = re.compile(r"\d+(?:[.,]\d+)*")
 
 
@@ -99,13 +100,6 @@ def nli_scores(pairs: list[tuple[str, str]], batch_size: int = 16) -> list[dict[
 
 # ------------------------------------------------------------------ helpers
 
-def windows(passage_text: str, size: int = 2) -> list[str]:
-    sents = [s.strip() for s in _SENT.split(passage_text) if s.strip()]
-    if len(sents) <= size:
-        return [" ".join(sents)] if sents else []
-    return [" ".join(sents[i : i + size]) for i in range(len(sents) - size + 1)]
-
-
 def numbers(text: str) -> set[str]:
     return {n.replace(",", "") for n in _NUM.findall(text)}
 
@@ -127,6 +121,7 @@ def numbers_clash(claim: str, evidence: str) -> bool:
     return False
 
 
+CONFLICT_MARGIN = 0.15  # support and contradiction both strong and this close: the evidence disagrees
 RELATED_T = 0.4  # entail + contra: below this the NLI model sees the window as unrelated (neutral)
 
 
@@ -135,7 +130,7 @@ RELATED_T = 0.4  # entail + contra: below this the NLI model sees the window as 
 def verify(claim: str, evidence: list[Passage], claim_devanagari: str | None = None, *,
            scorer=nli_scores, entail_t: float = ENTAIL_T, contra_t: float = CONTRA_T) -> Verdict:
     hyps = [claim] + ([claim_devanagari] if claim_devanagari and claim_devanagari != claim else [])
-    units = [(w, p) for p in evidence for w in windows(p.text)]
+    units = [(p.text, p) for p in evidence if p.text.strip()]
     if not units:
         return Verdict(NEI, 0.0, 0.0, False, None, "no evidence found")
 
@@ -148,9 +143,22 @@ def verify(claim: str, evidence: list[Passage], claim_devanagari: str | None = N
         s = max(group, key=lambda d: max(d["entailment"], d["contradiction"]))
         best.append((s, w, p))
 
-    top_e = max(best, key=lambda x: x[0]["entailment"])
-    top_c = max(best, key=lambda x: x[0]["contradiction"])
-    e, c = top_e[0]["entailment"], top_c[0]["contradiction"]
+    def strongest(items):
+        te = max(items, key=lambda x: x[0]["entailment"])
+        tc = max(items, key=lambda x: x[0]["contradiction"])
+        return te, tc, te[0]["entailment"], tc[0]["contradiction"]
+
+    def conflicting(e_: float, c_: float) -> bool:
+        return e_ >= entail_t and c_ >= contra_t and abs(e_ - c_) < CONFLICT_MARGIN
+
+    scored = best
+    top_e, top_c, e, c = strongest(best)
+    if conflicting(e, c):
+        # Trust the article about the claim's subject over passing mentions on other pages.
+        own = [b for b in best if b[2].about_subject]
+        if own:
+            best = own
+            top_e, top_c, e, c = strongest(best)
     # Number clash is judged on the window most related to the claim (highest entailment + contradiction).
     focus = max(best, key=lambda x: x[0]["entailment"] + x[0]["contradiction"])
     related = focus[0]["entailment"] + focus[0]["contradiction"] >= RELATED_T
@@ -161,7 +169,9 @@ def verify(claim: str, evidence: list[Passage], claim_devanagari: str | None = N
         return Evidence(w, p.title, p.url, p.lang, round(s["entailment"], 4), round(s["neutral"], 4),
                         round(s["contradiction"], 4))
 
-    if e >= entail_t and e > c and not clash:
+    if conflicting(e, c):
+        label, item, reason = NEI, focus, f"the evidence disagrees (supports {e:.2f}, contradicts {c:.2f})"
+    elif e >= entail_t and e > c and not clash:
         label, item, reason = SUPPORTED, top_e, f"evidence entails the claim (p={e:.2f})"
     elif c >= contra_t:
         label, item, reason = CONTRADICTED, top_c, f"evidence contradicts the claim (p={c:.2f})"
@@ -173,4 +183,4 @@ def verify(claim: str, evidence: list[Passage], claim_devanagari: str | None = N
         label, item, reason = NEI, focus, f"no window clearly supports or contradicts (entail {e:.2f}, contra {c:.2f})"
 
     return Verdict(label, round(e, 4), round(c, 4), clash, ev(item), reason,
-                   [{"window": w[:160], "title": p.title, **{k: round(v, 3) for k, v in s.items()}} for s, w, p in best])
+                   [{"window": w[:160], "title": p.title, **{k: round(v, 3) for k, v in s.items()}} for s, w, p in scored])

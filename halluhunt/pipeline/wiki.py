@@ -36,6 +36,7 @@ class Wiki:
         self.cache_dir = cache_dir
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self._last = 0.0
+        self.backoff = 1.0
 
     def _get(self, lang: str, params: dict) -> dict:
         key = hashlib.sha256(json.dumps([lang, params], sort_keys=True).encode()).hexdigest()
@@ -45,13 +46,26 @@ class Wiki:
         wait = 0.1 - (time.time() - self._last)  # at most ~10 requests per second, serially
         if wait > 0:
             time.sleep(wait)
-        resp = self.client.get(f"https://{lang}.wikipedia.org/w/api.php",
-                               params={"format": "json", "formatversion": "2", **params})
-        self._last = time.time()
-        resp.raise_for_status()
+        resp = self._request(lang, {"format": "json", "formatversion": "2", **params})
         data = resp.json()
         path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         return data
+
+    def _request(self, lang: str, params: dict, attempts: int = 4) -> httpx.Response:
+        """GET with retries: one dropped connection or a busy server must not lose the whole check."""
+        for attempt in range(attempts):
+            try:
+                resp = self.client.get(f"https://{lang}.wikipedia.org/w/api.php", params=params)
+                self._last = time.time()
+                if resp.status_code != 429 and resp.status_code < 500:
+                    resp.raise_for_status()
+                    return resp
+                error: Exception = httpx.HTTPStatusError(f"HTTP {resp.status_code}", request=resp.request, response=resp)
+            except httpx.TransportError as exc:
+                error = exc
+            if attempt < attempts - 1:
+                time.sleep(self.backoff * 2**attempt)  # 1, 2, 4 seconds
+        raise error
 
     def search(self, query: str, lang: str = "en", limit: int = 4) -> list[str]:
         if not query.strip():
@@ -59,6 +73,21 @@ class Wiki:
         data = self._get(lang, {"action": "query", "list": "search", "srsearch": query, "srlimit": limit,
                                 "srprop": ""})
         return [hit["title"] for hit in data.get("query", {}).get("search", [])]
+
+    def first_existing(self, titles: list[str], lang: str = "en") -> tuple[str, str] | None:
+        """(title as given, article title) for the first of `titles` that exists, redirects followed. One request."""
+        if not titles:
+            return None
+        q = self._get(lang, {"action": "query", "redirects": "1", "titles": "|".join(titles[:50])}).get("query", {})
+        rename = {n["from"]: n["to"] for n in q.get("normalized", [])}
+        redirect = {r["from"]: r["to"] for r in q.get("redirects", [])}
+        real = {p["title"] for p in q.get("pages", []) if not p.get("missing") and not p.get("invalid")}
+        for t in titles:
+            final = rename.get(t, t)
+            final = redirect.get(final, final)
+            if final in real:
+                return t, final
+        return None
 
     def extracts(self, titles: list[str], lang: str = "en") -> dict[str, str]:
         """Plain text of each page (TextExtracts allows one full extract per request)."""

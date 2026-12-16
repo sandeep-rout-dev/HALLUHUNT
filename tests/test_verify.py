@@ -1,5 +1,5 @@
 from halluhunt.pipeline.retrieve import Passage
-from halluhunt.pipeline.verify import CONTRADICTED, NEI, SUPPORTED, numbers_clash, verify, windows
+from halluhunt.pipeline.verify import CONTRADICTED, NEI, SUPPORTED, numbers_clash, verify
 
 TAJ = Passage("The Taj Mahal is a mausoleum in Agra. It was commissioned in 1631 by Shah Jahan. "
               "Construction took about 22 years.", "Taj Mahal", "en", "https://en.wikipedia.org/wiki/Taj_Mahal")
@@ -18,11 +18,6 @@ def fake_scorer(table):
             out.append(row)
         return out
     return score
-
-
-def test_windows():
-    assert windows("A one. B two. C three.") == ["A one. B two.", "B two. C three."]
-    assert windows("Only one.") == ["Only one."]
 
 
 def test_numbers_clash_is_strict():
@@ -66,3 +61,18 @@ def test_hinglish_uses_more_decisive_version():
 def test_numbers_of_different_kinds_do_not_clash():
     assert not numbers_clash("The Taj Mahal has 400 rooms.", "It was commissioned in 1631.")
     assert numbers_clash("It took 30 years to build.", "Construction took about 22 years.")
+
+
+FILM = Passage("Akbar directed the film Taj Mahal.", "Akbar Khan (director)", "en", "https://en.wikipedia.org/wiki/X")
+CONFLICT = {("Shah Jahan", "Akbar"): (0.02, 0.02, 0.96), ("directed", "Akbar"): (0.98, 0.01, 0.01)}
+
+
+def test_conflict_trusts_the_article_about_the_subject():
+    own = Passage(TAJ.text, TAJ.title, TAJ.lang, TAJ.url, about_subject=True)
+    v = verify("Akbar built the Taj Mahal.", [FILM, own], scorer=fake_scorer(CONFLICT))
+    assert v.label == CONTRADICTED and v.evidence.title == "Taj Mahal"
+
+
+def test_unresolved_conflict_is_not_enough_evidence():
+    v = verify("Akbar built the Taj Mahal.", [FILM, TAJ], scorer=fake_scorer(CONFLICT))
+    assert v.label == NEI and "disagrees" in v.reason

@@ -20,6 +20,9 @@ class FakeWiki:
     def extracts(self, titles, lang="en"):
         return {t: self.pages[(lang, t)] for t in titles}
 
+    def first_existing(self, titles, lang="en"):
+        return next(((t, t) for t in titles if (lang, t) in self.pages), None)
+
     @staticmethod
     def url(title, lang="en"):
         return f"https://{lang}.wikipedia.org/wiki/{title}"
@@ -79,3 +82,32 @@ def test_search_relaxes_query_when_nothing_matches():
     titles = Retriever(wiki=wiki, use_dense=False, use_rerank=False).search("Taj Mahal commissioned Shah Jahan", "en")
     assert titles == ["Taj Mahal"]
     assert [q for _, q in wiki.queries] == ["Taj Mahal commissioned Shah Jahan", "Taj Mahal Shah Jahan"]
+
+
+def test_subject_candidates_in_all_three_languages():
+    from halluhunt.pipeline.retrieve import subject_candidates
+    assert subject_candidates("Taj Mahal Akbar ne banwaya tha.") == ["Taj Mahal Akbar", "Taj Mahal", "Taj"]
+    assert subject_candidates("The Taj Mahal was built.")[-2:] == ["Taj Mahal", "Taj"]
+    assert "ताजमहल" in subject_candidates("ताजमहल अकबर ने बनवाया था।")
+
+
+def test_subject_article_is_fetched_even_if_search_misses_it():
+    class Misses(FakeWiki):
+        def search(self, query, lang="en", limit=3):
+            return ["Agra"] if lang == "en" else []
+
+    cands = Retriever(wiki=Misses(), use_dense=False, use_rerank=False).candidates("Taj Mahal Akbar ne banwaya tha.")
+    assert {p.title for p in cands if p.about_subject} == {"Taj Mahal"}
+    assert {p.title for p in cands if not p.about_subject} == {"Agra"}
+
+
+def test_evidence_must_mention_the_subject():
+    from halluhunt.pipeline.retrieve import mentions
+    assert mentions("यह ताज महल की आकृति पर बना है।", ("ताजमहल",))
+    assert not mentions("इसका निर्माण अकबर ने शुरू करवाया था।", ("ताजमहल",))
+
+    class Tomb(FakeWiki):
+        pages = {**FakeWiki.pages, ("en", "Akbar's tomb"): "Akbar himself began its construction during his own lifetime near Agra."}
+
+    cands = Retriever(wiki=Tomb(), use_dense=False, use_rerank=False).candidates("Taj Mahal Akbar ne banwaya tha.")
+    assert "Akbar's tomb" not in {p.title for p in cands}
