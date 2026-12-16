@@ -161,7 +161,7 @@ class Online:
             try:
                 result = getattr(self, kind)(key)
             except (httpx.HTTPError, httpx.InvalidURL, OSError, ValueError) as exc:
-                result = UNVERIFIED, f"Could not be checked ({type(exc).__name__})."
+                return UNVERIFIED, f"Could not be checked ({type(exc).__name__})."  # not remembered: try again later
             self._seen[(kind, key)] = result
         return self._seen[(kind, key)]
 

@@ -13,8 +13,11 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from collections import Counter
 from pathlib import Path
+
+import httpx
 
 from halluhunt.dataset.agreement import cohen_kappa, interpret
 from halluhunt.dataset.store import DEFAULT_DATA_DIR
@@ -37,6 +40,21 @@ def load_predictions(variant: str) -> dict[str, dict]:
     return {r["id"]: r for r in (json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip())}
 
 
+def through_outages(check, pause: float = 30, give_up_after: float = 3 * 3600):
+    """Run `check()`, waiting for the internet to come back if it drops. A batch run takes hours."""
+    waited = 0.0
+    while True:
+        try:
+            return check()
+        except httpx.TransportError as exc:
+            if waited >= give_up_after:
+                raise
+            if not waited:
+                print(f"no connection ({type(exc).__name__}), waiting...", flush=True)
+            time.sleep(pause)
+            waited += pause or 1
+
+
 def predict(claims: list[cs.ClaimItem], variant: str, checker) -> None:
     done = load_predictions(variant)
     BUILD.mkdir(exist_ok=True)
@@ -45,7 +63,7 @@ def predict(claims: list[cs.ClaimItem], variant: str, checker) -> None:
             # The claim's text is stored too: if the claims are rebuilt, stale predictions are redone.
             if c.id in done and done[c.id]["text"] == c.text:
                 continue
-            verdict, mistake = checker.check_claim(c.text)
+            verdict, mistake = through_outages(lambda: checker.check_claim(c.text))
             verdict.pop("all_scores", None)
             fh.write(json.dumps({"id": c.id, "text": c.text, "verdict": verdict, "mistake": mistake}, ensure_ascii=False) + "\n")
             fh.flush()

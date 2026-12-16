@@ -134,3 +134,18 @@ def test_unfinished_thinking_and_cut_off_sentences_are_never_saved():
     assert ask(client(response="<think>Okay, the user asks"), "m", "q") == ""
     assert ask(client(response="It opened in 1951. It is in We", done_reason="length"), "m", "q") == "It opened in 1951."
     assert ask(client(response="It opened in 1951"), "m", "q") == "It opened in 1951"
+
+
+def test_long_runs_wait_for_the_internet_to_come_back():
+    from halluhunt.evaluation.__main__ import through_outages
+    tries = []
+
+    def check():
+        tries.append(1)
+        if len(tries) < 4:
+            raise httpx.ConnectError("down")
+        return "done"
+
+    assert through_outages(check, pause=0) == "done"
+    with pytest.raises(httpx.ConnectError):
+        through_outages(lambda: (_ for _ in ()).throw(httpx.ConnectError("down")), pause=0, give_up_after=3)
