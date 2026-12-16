@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from itertools import zip_longest
 from pathlib import Path
 from typing import Iterable, Literal
@@ -67,6 +68,9 @@ class ClaimLabel(BaseModel):
         if self.label in ("supported", "contradicted"):
             if not self.evidence_url.startswith(("http://", "https://")):
                 raise ValueError("supported and contradicted labels need the link you used")
+            if "wikipedia.org" in self.evidence_url and not re.match(
+                    r"https?://[a-z\-]+(\.m)?\.wikipedia\.org/(wiki/.|w/index\.php\?.)", self.evidence_url):
+                raise ValueError("this Wikipedia link is broken; copy it again from the address bar")
             if not self.evidence_quote.strip():
                 raise ValueError("supported and contradicted labels need a short quote from the source")
         return self

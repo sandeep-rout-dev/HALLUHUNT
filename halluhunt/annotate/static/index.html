@@ -436,7 +436,7 @@ function renderClaim() {
   const wiki = (w) => `https://${w}.wikipedia.org/w/index.php?search=${encodeURIComponent(c.text)}`;
   const links = [...c.sources.map((s) => [s.url, s.title]), [wiki("en"), "Search English Wikipedia"], [wiki("hi"), "Search Hindi Wikipedia"]];
   $("#claimsOut").innerHTML = `<div class="card">
-    <div style="display:flex;justify-content:space-between;margin-bottom:12px"><b>${c.id}</b><span style="color:var(--muted)">${CI + 1} / ${CLAIMS.length} · ${done} labelled</span></div>
+    <div style="display:flex;justify-content:space-between;margin-bottom:12px"><b>${c.id}</b><span style="color:var(--muted)">Claim <input id="cGoto" type="number" min="1" max="${CLAIMS.length}" value="${CI + 1}" aria-label="Go to claim number" style="width:70px;padding:3px 6px"> / ${CLAIMS.length} · ${done} labelled</span></div>
     <div class="qrow"><b>Question</b><div${hl}>${esc(c.question)}</div>
       <b>Answer</b><div${hl}>${esc(c.answer.slice(0, c.start))}<mark>${esc(c.answer.slice(c.start, c.end))}</mark>${esc(c.answer.slice(c.end))}</div>
       <b>Claim</b><div${hl}><strong>${esc(c.text)}</strong></div>
@@ -455,6 +455,7 @@ function renderClaim() {
     </div></div>`;
   document.querySelectorAll(".choice").forEach((b) => (b.onclick = () => pickClaim(b.dataset.v)));
   $("#cPrev").onclick = () => { CI--; renderClaim(); };
+  $("#cGoto").onchange = (e) => { CI = Math.min(CLAIMS.length, Math.max(1, Number(e.target.value) || 1)) - 1; renderClaim(); };
   $("#cSkip").onclick = () => { CI++; renderClaim(); };
   $("#cSave").onclick = saveClaim;
 }

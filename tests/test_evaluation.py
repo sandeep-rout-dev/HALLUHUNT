@@ -86,6 +86,9 @@ def test_labels_need_evidence():
         cs.ClaimLabel(claim_id="x", annotator="a", label=S)
     with pytest.raises(ValueError, match="quote"):
         cs.ClaimLabel(claim_id="x", annotator="a", label=C, evidence_url="https://x.org")
+    with pytest.raises(ValueError, match="broken"):
+        cs.ClaimLabel(claim_id="x", annotator="a", label=S, evidence_quote="q", evidence_url="https://eTajn.wikipedia.org/wiki/")
+    assert cs.ClaimLabel(claim_id="x", annotator="a", label=S, evidence_quote="q", evidence_url="https://hi.wikipedia.org/wiki/गोवा")
     assert cs.ClaimLabel(claim_id="x", annotator="a", label=N)
 
 
