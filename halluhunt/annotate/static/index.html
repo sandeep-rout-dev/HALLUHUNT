@@ -190,7 +190,9 @@
 <script>
 const $ = (s) => document.querySelector(s);
 const api = async (path, opts = {}) => {
-  const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+  let res;
+  try { res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts }); }
+  catch { throw Object.assign(new Error("offline"), { status: 0, body: { detail: "The annotation tool has stopped. Start it again in the terminal, then press F5. Labels you saved are safe." } }); }
   const body = res.status === 204 ? null : await res.json();
   if (!res.ok) throw Object.assign(new Error("request failed"), { status: res.status, body });
   return body;
