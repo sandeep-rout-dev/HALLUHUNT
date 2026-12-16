@@ -43,7 +43,9 @@ answer text
 ## Step 2f: the real evaluation (in progress)
 
 1. **Answers.** `qwen3:8b` and `deepseek-r1:8b`, running locally in Ollama, answer 32 of our questions in all three languages (96 answers). One model answers all three versions of a question, so a language difference is never a model difference.
-2. **Claims.** The answers are split into claims automatically. Each question group goes entirely into the calibration half or the test half, so no fact appears in both.
+
+   *Finding on the way:* left to themselves, the two models answered only 7 of 32 Hinglish questions in Hinglish (17 in Hindi script, 8 in English). Asked explicitly to reply in Hinglish, they managed 22 of 32. Results are therefore reported by the language each claim is *written* in.
+2. **Claims.** The answers are split into 280 claims automatically (98 English, 105 Hindi, 77 Hinglish). Each question group goes entirely into the calibration half or the test half, so no fact appears in both.
 3. **Labels.** People label each claim in the annotation tool without seeing the checker's verdict or the chatbot's name ([guide](CLAIM_LABELLING.md)). A second person labels about 50 for Cohen's kappa.
 4. **Calibration.** Logistic regression on four scores turns them into a confidence, fitted on the calibration half only. Until then `confidence` is empty: the checker never shows a made-up number.
 5. **Report.** Precision, recall and F1 per verdict and language with 95% intervals, calibration error, how often a false claim is called supported, and an ablation without Hinglish handling.
@@ -51,7 +53,7 @@ answer text
 ## Known limitations so far
 
 - **Language ID** scored 450/450 on our questions, but the lexicon and the Hinglish questions share an author, so expect lower accuracy on real answers.
-- **Topic detection in Hindi and Hinglish.** Subject-object-verb order puts names side by side ("Taj Mahal Shah Jahan ne banwaya"), so pronoun resolution can pick a merged name. Devanagari has no capital letters, so Hindi pronouns are not resolved at all. The verifier will get the previous sentence as context to soften this.
+- **What "it" refers to.** "It", "यह" and "yeh" are replaced by the topic only when the topic is a Wikipedia title that opens the first sentence and the swap is safe. "He", "they" and "this event" are left as they are: a wrong name would turn a true sentence into a false claim.
 - **Clause splitting** is conservative: it only splits when both halves contain a verb. Long sentences with many facts may stay as one claim.
 
 ## Step 2b result: transliteration (150 Hinglish questions, CPU)

@@ -27,6 +27,8 @@ You don't see the chatbot's name or our checker's verdict. Both could sway you.
 
 ## Hard cases
 
+- **Garbled or meaningless sentence** (one chatbot writes poor Hinglish): Not a claim. Don't spend time guessing.
+
 - **Part right, part wrong** ("launched in 2015 by Nehru"): Contradicted. One wrong part makes the claim wrong.
 - **Right but rounded** ("about 1.4 billion"): Supported, if the rounding is fair.
 - **Used to be true** (Port Blair as the capital): Contradicted, with "outdated" in the comment.
@@ -38,7 +40,7 @@ You don't see the chatbot's name or our checker's verdict. Both could sway you.
 
 | Labels | What it gives us |
 |---|---|
-| 60+ in the calibration half (about 120 overall) | Confidence scores can be fitted |
+| The first 150 | Both halves are big enough to fit and test the confidence scores |
 | All claims | The final accuracy numbers, with the narrowest error margins |
 | A second person, on about 50 of the same claims | Cohen's kappa, which shows the labels are reliable |
 
