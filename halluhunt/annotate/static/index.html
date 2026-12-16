@@ -466,7 +466,10 @@ async function saveClaim() {
   const body = { label: PICK, evidence_url: $("#cUrl").value.trim(), evidence_quote: $("#cQuote").value.trim(), comment: $("#cNote").value.trim() };
   try {
     c.label = await api(`/api/claims/${encodeURIComponent(who)}/${c.id}`, { method: "PUT", body: JSON.stringify(body) });
-    if (CI < CLAIMS.length - 1) CI++;
+    // Go to the next claim that still needs a label; wrap round to ones skipped earlier.
+    const open = (x) => !x.label, after = CLAIMS.findIndex((x, i) => i > CI && open(x));
+    const next = after >= 0 && CLAIMS[after].test ? after : CLAIMS.findIndex(open);
+    CI = next >= 0 ? next : Math.min(CI + 1, CLAIMS.length - 1);
     renderClaim();
   } catch (e) { const d = e.body?.detail; $("#cMsg").textContent = Array.isArray(d) ? d.map((x) => x.message).join("; ") : d || "Could not save."; }
 }
