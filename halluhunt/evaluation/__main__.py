@@ -121,7 +121,8 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("predict")
     p.add_argument("--no-translit", action="store_true", help="ablation: leave Hinglish as it is")
     p = sub.add_parser("report")
-    p.add_argument("annotator")
+    p.add_argument("annotator", help="the person whose labels count as the truth for the test half")
+    p.add_argument("--practice", nargs="*", default=[], help="label files for calibration, later ones win")
     p = sub.add_parser("agreement")
     p.add_argument("a")
     p.add_argument("b")
@@ -167,12 +168,18 @@ def main(argv: list[str] | None = None) -> int:
         print("disagreements:", ", ".join(i for i, p, q in zip(both, x, y) if p != q) or "none")
         return 0
 
+    if cs._safe(args.annotator) in cs.MACHINE:
+        print("refusing: the test half must be labelled by a person, not by an AI")
+        return 1
     labels, preds = cs.load_labels(args.data, args.annotator), load_predictions("full")
+    practice: dict[str, cs.ClaimLabel] = {}
+    for name in [*args.practice, args.annotator]:
+        practice |= cs.load_labels(args.data, name)
     cal_part, test_part = ([c for c in claims if c.split == s] for s in ("calibration", "test"))
-    usable = [c for c in cal_part if c.id in labels and c.id in preds and labels[c.id].label != "bad_claim"]
+    usable = [c for c in cal_part if c.id in practice and c.id in preds and practice[c.id].label != "bad_claim"]
     cal = None
     try:
-        cal = fit([preds[c.id]["verdict"] for c in usable], [labels[c.id].label for c in usable])
+        cal = fit([preds[c.id]["verdict"] for c in usable], [practice[c.id].label for c in usable])
         cal.save(args.data / "models" / "calibration.json")
     except ValueError as exc:
         print(f"no calibration yet: {exc} (minimum {MIN_LABELS})")

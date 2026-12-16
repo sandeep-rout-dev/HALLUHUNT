@@ -183,7 +183,7 @@
 </section>
 
 <section id="claims" class="view" aria-label="Label claims">
-  <p style="color:var(--muted);margin:0">Is the highlighted claim true? Check it on Wikipedia or an official site, not from memory. Judge only the claim, not the whole answer.</p>
+  <p style="color:var(--muted);margin:0">Is the highlighted claim true? Open a source, read it and decide yourself: never let a chatbot pick the label. Judge only the claim, not the whole answer.</p>
   <div id="claimsOut"></div>
 </section>
 
@@ -431,12 +431,12 @@ async function loadClaims() {
   CI = Math.max(0, CLAIMS.findIndex((c) => !c.label)); renderClaim();
 }
 function renderClaim() {
-  const c = CLAIMS[CI], l = c.label || {}, done = CLAIMS.filter((x) => x.label).length, hl = c.lang === "hi" ? ' lang="hi"' : "";
+  const c = CLAIMS[CI], l = c.label || {}, test = CLAIMS.filter((x) => x.test), done = test.filter((x) => x.label).length, hl = c.lang === "hi" ? ' lang="hi"' : "";
   PICK = l.label || null;
   const wiki = (w) => `https://${w}.wikipedia.org/w/index.php?search=${encodeURIComponent(c.text)}`;
   const links = [...c.sources.map((s) => [s.url, s.title]), [wiki("en"), "Search English Wikipedia"], [wiki("hi"), "Search Hindi Wikipedia"]];
-  $("#claimsOut").innerHTML = `<div class="card">
-    <div style="display:flex;justify-content:space-between;margin-bottom:12px"><b>${c.id}</b><span style="color:var(--muted)">Claim <input id="cGoto" type="number" min="1" max="${CLAIMS.length}" value="${CI + 1}" aria-label="Go to claim number" style="width:70px;padding:3px 6px"> / ${CLAIMS.length} · ${done} labelled</span></div>
+  $("#claimsOut").innerHTML = `${done === test.length ? `<div class="card" style="margin-bottom:14px">All test claims are labelled. Thank you! Anything after this is optional practice.</div>` : ""}<div class="card">
+    <div style="display:flex;justify-content:space-between;margin-bottom:12px"><b>${c.id}</b><span style="color:var(--muted)">Claim <input id="cGoto" type="number" min="1" max="${CLAIMS.length}" value="${CI + 1}" aria-label="Go to claim number" style="width:70px;padding:3px 6px"> / ${test.length} · ${done} labelled${c.test ? "" : " · practice claim (optional)"}</span></div>
     <div class="qrow"><b>Question</b><div${hl}>${esc(c.question)}</div>
       <b>Answer</b><div${hl}>${esc(c.answer.slice(0, c.start))}<mark>${esc(c.answer.slice(c.start, c.end))}</mark>${esc(c.answer.slice(c.end))}</div>
       <b>Claim</b><div${hl}><strong>${esc(c.text)}</strong></div>

@@ -1,6 +1,6 @@
 # Labelling claims for the checker's evaluation (step 2f)
 
-The checker's accuracy is measured against **your** labels, so they matter more than any code here. Never ask a chatbot for the label: that would measure agreement between two AIs, not truth.
+The checker's accuracy is measured against **your** labels, so they matter more than any code here. Never let a chatbot pick the label: that would measure agreement between two AIs, not truth. Using one to *find* a page is fine, if you then open the page, read it and decide yourself.
 
 ## How to start
 
@@ -38,11 +38,13 @@ You don't see the chatbot's name or our checker's verdict. Both could sway you.
 
 ## How much to label
 
+The tool shows the **test half** first (107 claims). Only people may label it. The practice half that follows is optional.
+
 | Labels | What it gives us |
 |---|---|
-| The first 150 | Both halves are big enough to fit and test the confidence scores |
-| All claims | The final accuracy numbers, with the narrowest error margins |
-| A second person, on about 50 of the same claims | Cohen's kappa, which shows the labels are reliable |
+| The first 75 test claims | The first real accuracy numbers |
+| All 107 test claims | The final numbers, with narrower error margins |
+| A second person, on about 40 of the same claims | Cohen's kappa, which shows the labels are reliable |
 
 Labels are saved one by one in `data/claims/labels/<name>.jsonl`, so you can stop at any time. `python -m halluhunt.evaluation progress` shows how far you are.
 
@@ -51,7 +53,7 @@ Labels are saved one by one in `data/claims/labels/<name>.jsonl`, so you can sto
 ```bash
 python -m halluhunt.evaluation predict                 # runs the checker on every claim; hours on CPU, resumable
 python -m halluhunt.evaluation predict --no-translit   # the same without our Hinglish handling
-python -m halluhunt.evaluation report <your name>
+python -m halluhunt.evaluation report <your name> --practice <practice label files>
 ```
 
 **Don't change the checker to fix mistakes seen in the test half.** Once we do, that half stops being a fair test.

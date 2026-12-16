@@ -73,12 +73,19 @@ def test_claims_keep_spans_and_one_split_per_group():
     assert 70 < splits.count("test") < 130
 
 
-def test_labelling_order_mixes_answers_but_keeps_each_together():
+def test_labelling_order_puts_test_claims_first_and_keeps_answers_together():
     answers = [answer(id=f"history-{i:03d}-en", group_id=f"history-{i:03d}") for i in range(20)]
     order = cs.labelling_order(cs.build_claims(answers))
-    ids = [c.answer_id for c in order]
-    assert ids != sorted(ids) and len(order) == 40
-    assert all(ids[i] == ids[i + 1] and order[i].start < order[i + 1].start for i in range(0, 40, 2))
+    splits = [c.split for c in order]
+    assert splits == sorted(splits, reverse=True) and len(set(splits)) == 2
+    ids = [c.answer_id for c in order if c.split == "test"]
+    assert ids != sorted(ids) and all(order[i].answer_id == order[i + 1].answer_id for i in range(0, 40, 2))
+
+
+def test_an_ai_s_labels_can_never_be_the_test_truth(tmp_path, capsys):
+    from halluhunt.evaluation.__main__ import main
+    assert main(["--data", str(tmp_path), "report", "ChatGPT"]) == 1
+    assert "must be labelled by a person" in capsys.readouterr().out
 
 
 def test_labels_need_evidence():

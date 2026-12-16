@@ -3,7 +3,7 @@
 Files under data/claims/:
   answers.jsonl          one chatbot answer per line
   claims.jsonl           one claim per line, with its split ("calibration" or "test")
-  labels/<name>.jsonl    one annotator's labels
+  labels/<name>.jsonl    one annotator's labels; machine annotators (MACHINE) may only be used for calibration
 
 A claim's split is decided by its question group, so the same fact asked in another language can never be
 in both halves. Otherwise the test half would partly measure memory.
@@ -14,7 +14,6 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from itertools import zip_longest
 from pathlib import Path
 from typing import Iterable, Literal
 
@@ -23,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from halluhunt.dataset.agreement import _safe
 from halluhunt.dataset.schema import SNIPPET_MAX_CHARS
 
+MACHINE = {"chatgpt", "assistant"}  # labels chosen by an AI: never evidence of accuracy
 LABELS = ("supported", "contradicted", "not_enough_evidence", "bad_claim")
 
 
@@ -130,14 +130,11 @@ def split_of(group_id: str) -> str:
 
 
 def labelling_order(claims: list[ClaimItem]) -> list[ClaimItem]:
-    """Answers in a fixed shuffled order, so whoever stops early has still labelled every topic and language.
-    Claims from one answer stay together, because they are easier to judge side by side. Answers from the two
-    halves take turns, so a partial set still has enough of both."""
-    answers: dict[str, list[ClaimItem]] = {}
-    for c in sorted(claims, key=lambda c: (hashlib.sha256(c.answer_id.encode()).hexdigest(), c.start)):
-        answers.setdefault(c.answer_id, []).append(c)
-    halves = [[a for a in answers.values() if a[0].split == s] for s in ("calibration", "test")]
-    return [c for pair in zip_longest(*halves, fillvalue=[]) for a in pair for c in a]
+    """The test half first: only people may label it, and it decides the accuracy numbers. Practice claims follow.
+
+    Within a half, answers come in a fixed shuffled order, so whoever stops early has still covered every topic
+    and language. Claims from one answer stay together, because they are easier to judge side by side."""
+    return sorted(claims, key=lambda c: (c.split != "test", hashlib.sha256(c.answer_id.encode()).hexdigest(), c.start))
 
 
 def build_claims(answers: list[Answer], find_subject=None) -> list[ClaimItem]:

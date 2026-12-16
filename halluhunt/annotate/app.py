@@ -198,6 +198,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
             a = answers[c.answer_id]
             items.append({"id": c.id, "lang": c.lang, "question": a.question, "answer": a.answer, "start": c.start,
                           "end": c.end, "text": c.text, "sources": sources.get(c.group_id, []),
+                          "test": c.split == "test",
                           "label": mine[c.id].model_dump() if c.id in mine else None})
         return {"items": items}
 
