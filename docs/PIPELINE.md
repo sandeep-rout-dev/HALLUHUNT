@@ -48,7 +48,7 @@ answer text
 2. **Claims.** The answers are split into 280 claims automatically (98 English, 105 Hindi, 77 Hinglish). Each question group goes entirely into the calibration half or the test half, so no fact appears in both.
 3. **Labels.** People label the test half in the annotation tool without seeing the checker's verdict or the chatbot's name ([guide](CLAIM_LABELLING.md)). A second person labels about 40 for Cohen's kappa. The calibration half may use machine labels, kept in separate files.
 
-   *Change on 17 Dec 2026, before any accuracy was computed:* the first 49 labels turned out to have been chosen by ChatGPT. Every question they touched was moved to the calibration half (67 claims), leaving 107 test claims from 13 questions that no AI has labelled. The report refuses machine labels for the test half.
+   *Change on 17 Dec 2026, before any accuracy was computed:* the first 49 labels were a mix: most were made by a person and some were chosen by ChatGPT, without a record of which. To be safe, every question they touched was moved to the calibration half (67 claims), leaving 107 test claims from 13 questions that no AI has labelled. The report refuses machine labels for the test half.
 4. **Calibration.** Logistic regression on four scores turns them into a confidence, fitted on the calibration half only. Until then `confidence` is empty: the checker never shows a made-up number.
 5. **Report.** Precision, recall and F1 per verdict and language with 95% intervals, calibration error, how often a false claim is called supported, and an ablation without Hinglish handling.
 

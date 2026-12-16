@@ -22,7 +22,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from halluhunt.dataset.agreement import _safe
 from halluhunt.dataset.schema import SNIPPET_MAX_CHARS
 
-MACHINE = {"chatgpt", "assistant"}  # labels chosen by an AI: never evidence of accuracy
+# Labels an AI chose or helped to choose: never evidence of accuracy. "first-batch" is mostly human work, but
+# which labels are which was not recorded.
+MACHINE = {"chatgpt", "assistant", "first-batch"}
 LABELS = ("supported", "contradicted", "not_enough_evidence", "bad_claim")
 
 
