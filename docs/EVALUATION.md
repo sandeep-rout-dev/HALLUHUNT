@@ -53,7 +53,15 @@ By language (accuracy): English 61% (n=31), Hindi 54% (n=24), Hinglish 47% (n=15
 
 ## Without Hinglish handling
 
-Still running; to be added.
+The same frozen checker, with Hinglish left in Roman script instead of being turned into Devanagari:
+
+| | With | Without |
+|---|---|---|
+| Hinglish claims right (n=15) | 7 | 6 |
+| All claims right (n=70) | 39 | 38 |
+| False claims called supported | 1 of 18 | 1 of 18 |
+
+Only 4 of all 107 test verdicts changed. **A difference of one claim proves nothing:** this test is too small to show whether the Hinglish step helps. Finding the right page matters more at this stage.
 
 ## Next
 

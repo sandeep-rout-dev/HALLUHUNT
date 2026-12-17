@@ -109,6 +109,8 @@ The checker reads a chatbot's answer and gives a verdict for every claim, with t
 
 **5. How trustworthy are your labels?** One person labelled the test claims without seeing the checker's verdicts. A second read questioned a few labels, and I publish how the score changes if they are wrong. The next step is a second annotator and Cohen's κ.
 
+**Bonus: did your Hinglish step help?** I can't show that it did. With it, 7 of 15 Hinglish claims were right; without it, 6. One claim is noise, so I don't claim a benefit.
+
 ### Trade-offs rejected
 - **A large model as the judge:** probably more accurate, but it costs money, is hard to explain, and can hallucinate too.
 - **The setting with the best practice score:** it didn't hold up on held-out groups and needed two models.
