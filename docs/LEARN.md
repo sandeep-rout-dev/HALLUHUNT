@@ -71,3 +71,46 @@ What we made:
 - **Separate gold answers per language:** adds work and invites inconsistencies; one gold plus variants is enough.
 - **Fetching every Wikipedia page directly:** blocked by Wikimedia's robot policy and wasteful; one API call checks 50 titles.
 - **A React app for the internal tool:** a build step for a localhost-only page wasn't worth it.
+
+## Phase 2: The checker
+
+### What we built and why
+The checker reads a chatbot's answer and gives a verdict for every claim, with the evidence. It uses no paid API, so it is free to run and every step can be explained:
+
+1. **Language:** decide English, Hindi or Hinglish from the script and a list of Roman Hindi words.
+2. **Claims:** split the answer into sentences that can be checked, and replace "it" or "yeh" when the subject is clear.
+3. **Transliteration:** "kis saal bana" -> "किस साल बना", so Hinglish can match Hindi pages. Names stay as they are.
+4. **Evidence:** search English and Hindi Wikipedia by keywords and by meaning, then let a reranker pick the best 3 passages.
+5. **Verdict:** an NLI model compares each passage with the claim, and a number check catches "1953" vs "1631".
+6. **Explanation:** a template around an exact quote, the type of mistake, a check of any cited links or law sections, and a confidence score.
+
+**The result:** on 70 labelled claims from real chatbots, "supported" was right 26 of 27 times, but overall accuracy was only 56%. The checker is careful, and it misses a lot. Full numbers and limits: `docs/EVALUATION.md`.
+
+### Key concepts
+- **BM25 and dense retrieval:** BM25 matches words; dense retrieval matches meaning using vectors. Names need the first, paraphrases the second.
+- **Reciprocal rank fusion (RRF):** merges two ranked lists using positions only, score = Σ 1/(k + rank), so their different scales don't matter.
+- **Reranker:** reads the claim and passage together. More accurate than comparing vectors but slower, so it only sees the top candidates.
+- **Precision and recall:** of the claims we called supported, how many were (precision)? Of all the true claims, how many did we find (recall)? Ours: 96% and 54%.
+- **Macro F1:** the average F1 over the verdicts, so a rare verdict counts as much as a common one.
+- **Practice and test halves:** settings are chosen on one half and scored on the other. The split is by question group, because the same fact in two languages would leak.
+- **Leave-one-group-out:** choose settings with one group hidden, test on it, repeat for every group. It shows whether a "best" setting was luck.
+- **Calibration error (ECE):** the average gap between stated confidence and real accuracy. Ours is about 5 points.
+- **Bootstrap interval:** resample the question groups many times and see how much the score moves.
+
+### Five interview questions
+
+**1. Your accuracy is 56%. Always saying "supported" gets 69%. Is the checker useless?** No, but the comparison is fair and I report it. Most claims are true, so that baseline looks good while approving every false claim; its macro F1 is 0.27 against our 0.49. Ours let through 1 of 18 false claims. The weakness is real, though: it misses about half the true claims.
+
+**2. What is the biggest source of mistakes?** Finding evidence. 20 of 31 mistakes had no relevant passage. When there was one, the verdict was right 76% of the time. So I would fix search before trying a bigger verdict model.
+
+**3. How did you avoid fooling yourself when tuning?** On the first 84 practice claims, one setting cut the worst error from 21% to 7%. On all 130, with question groups held out, most of that gain vanished. I chose a simpler setting whose key rule helped every model I tried, then froze the checker before the test run.
+
+**4. Why treat "false claim called supported" as the worst mistake?** The user trusts the tool and repeats something false. "Not enough evidence" only costs them a search. So supporting needs a score of 0.8, contradicting 0.5.
+
+**5. How trustworthy are your labels?** One person labelled the test claims without seeing the checker's verdicts. A second read questioned a few labels, and I publish how the score changes if they are wrong. The next step is a second annotator and Cohen's κ.
+
+### Trade-offs rejected
+- **A large model as the judge:** probably more accurate, but it costs money, is hard to explain, and can hallucinate too.
+- **The setting with the best practice score:** it didn't hold up on held-out groups and needed two models.
+- **Fixing the checker after seeing the test mistakes and reporting the better score:** the test would no longer be fair.
+- **A single sentence as evidence:** "It was built in..." loses its subject.

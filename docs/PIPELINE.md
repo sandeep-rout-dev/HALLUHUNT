@@ -117,3 +117,7 @@ No false claim was marked supported. Same warning as in 2d: a smoke test on shor
 - **Evidence**: reference lists are skipped, the most relevant of several equally strong passages is quoted, and numbers are compared only when they count the same thing.
 
 Known misses: evidence that "disagrees" with a true claim (Konark in Odisha, Plassey in 1757), Goa 1961 in Hindi, Chilika Lake in Bihar in Hinglish. The contradiction score fires too easily; step 2f calibrates it on labelled data instead of hand-tuning it here.
+
+## Step 2f result: evaluation
+
+Settings and confidence were fitted on 130 practice claims, then the frozen checker was scored once on 70 hand-labelled test claims: 56% accuracy, "supported" right 26 of 27 times. Most mistakes come from not finding the right passage. See `docs/EVALUATION.md`.
