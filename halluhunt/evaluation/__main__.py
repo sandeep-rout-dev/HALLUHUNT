@@ -84,11 +84,10 @@ def evaluate(claims: list[cs.ClaimItem], labels: dict[str, cs.ClaimLabel], preds
         if sub:
             out["by_language"][lang] = prf([g for g, _ in sub], [p for _, p in sub])
     if cal:
-        probs = [cal.probabilities(v) for _, _, v in rows]
-        best = [max(p, key=p.get) for p in probs]
-        conf = [max(p.values()) for p in probs]
-        right = [b == g for b, g in zip(best, gold)]
-        out["calibrated"] = {"overall": prf(gold, best), "ece": ece(conf, right), "reliability": reliability(conf, right)}
+        # The confidence of the verdict users see, not of whatever class the calibrator would prefer.
+        conf = [cal.probabilities(v)[v["label"]] for _, _, v in rows]
+        right = [p == g for p, g in zip(pred, gold)]
+        out["confidence"] = {"ece": ece(conf, right), "reliability": reliability(conf, right)}
     return out
 
 
@@ -104,9 +103,8 @@ def show(title: str, r: dict) -> None:
         print(f"   false claims called supported: {o['false_called_supported']:.0%}")
     for lang, m in r["by_language"].items():
         print(f"   {lang:9} macro F1 {m['macro_f1']:.2f}  accuracy {m['accuracy']:.0%}  (n={m['n']})")
-    if "calibrated" in r:
-        k = r["calibrated"]
-        print(f"   calibrated: macro F1 {k['overall']['macro_f1']:.2f}, calibration error {k['ece']:.3f}")
+    if "confidence" in r:
+        print(f"   confidence is off by {r['confidence']['ece']:.0%} on average")
 
 
 def main(argv: list[str] | None = None) -> int:
