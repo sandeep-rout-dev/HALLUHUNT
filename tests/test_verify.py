@@ -92,3 +92,12 @@ def test_quotes_the_most_relevant_of_near_equal_passages():
     v = verify("Shah Jahan commissioned the Taj Mahal.", [a, b], scorer=fake_scorer({
         ("listed", "Shah"): (0.99, 0.01, 0.0), ("commissioned", "Shah"): (0.97, 0.03, 0.0)}))
     assert v.label == SUPPORTED and v.evidence.title == "Taj Mahal"
+
+
+def test_an_off_topic_passage_cannot_support_a_claim():
+    paper = Passage("NRC is a daily newspaper published in the Netherlands.", "NRC (newspaper)", "en", "u",
+                    scores={"rerank": 0.05})
+    score = fake_scorer({("NRC", "NRC"): (0.95, 0.04, 0.01)})
+    assert verify("Naya kanoon NRC hai.", [paper], scorer=score).label == NEI
+    paper.scores["rerank"] = 0.9
+    assert verify("Naya kanoon NRC hai.", [paper], scorer=score).label == SUPPORTED

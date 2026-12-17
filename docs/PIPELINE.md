@@ -91,7 +91,9 @@ This is a smoke test, **not an evaluation**: the sample is tiny and the claims a
 What changed, and why:
 - **Subject article.** The longest opening of the claim that is a real Wikipedia title ("Taj Mahal Akbar ne..." -> "Taj Mahal") is always read. It needs no capital letters, so it works in Devanagari.
 - **Evidence must name the subject.** A page about Akbar's own tomb had "supported" the claim that Akbar built the Taj Mahal.
-- **Whole passages, not sentences,** and `mDeBERTa-v3-base-mnli-xnli` instead of the 2mil7 version: 11/13 vs 9/13 on the same evidence.
+- **Whole passages, not sentences:** a single sentence often loses its subject ("It was built ...").
+- **`mDeBERTa-v3-base-xnli-multilingual-nli-2mil7`,** chosen on 130 labelled practice claims. It replaced the `mnli-xnli` version, which had won an early test of only 13 claims.
+- **Supporting needs more proof than contradicting** (0.8 vs 0.5), and the passage must be about the claim (reranker score of at least 0.2). Otherwise the answer is Not enough evidence.
 - **Conflicting evidence** (support and contradiction both strong) trusts the subject's article, otherwise gives Not enough evidence.
 - **Network retries.** One dropped connection used to crash the whole check.
 

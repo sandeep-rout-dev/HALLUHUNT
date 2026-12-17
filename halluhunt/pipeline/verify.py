@@ -11,10 +11,12 @@ For each claim:
 3. Number check: if the claim has numbers or years and the best evidence
    window has *different* ones on the same subject, that is a strong
    contradiction signal. NLI models are known to be weak at this.
-4. Decision rule (placeholder thresholds, calibrated in step 2f):
-   Supported if max entailment >= 0.6 and beats max contradiction;
-   Contradicted if max contradiction >= 0.6, or the numbers disagree while
-   entailment is low; otherwise Not enough evidence. If support and
+4. Decision rule (thresholds chosen on the practice claims in step 2f):
+   Supported if max entailment >= 0.8, it beats max contradiction, and the
+   reranker found that passage relevant to the claim (>= 0.2);
+   Contradicted if max contradiction >= 0.5, or the numbers disagree while
+   entailment is low; otherwise Not enough evidence. Supporting needs more
+   proof because calling a false claim true is the worst mistake. If support and
    contradiction are both strong and nearly equal, only the article about the
    claim's subject counts; if that disagrees too, Not enough evidence.
 
@@ -31,11 +33,12 @@ from functools import lru_cache
 from .lexicon import ENGLISH_STOP, HINDI_ROMAN, HINDI_STOP
 from .retrieve import Passage
 
-NLI_MODEL = "MoritzLaurer/mDeBERTa-v3-base-mnli-xnli"
+NLI_MODEL = "MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7"
 SUPPORTED, CONTRADICTED, NEI = "supported", "contradicted", "not_enough_evidence"
 
-ENTAIL_T = 0.6
-CONTRA_T = 0.6
+ENTAIL_T = 0.8
+CONTRA_T = 0.5
+SUPPORT_RELEVANCE = 0.2  # a passage the reranker calls off-topic can't prove a claim ("NRC" the Dutch newspaper)
 
 _NUM = re.compile(r"\d+(?:[.,]\d+)*")
 
@@ -207,6 +210,8 @@ def verify(claim: str, evidence: list[Passage], claim_devanagari: str | None = N
 
     if conflicting(e, c):
         label, item, reason = NEI, focus, f"the evidence disagrees (supports {e:.2f}, contradicts {c:.2f})"
+    elif e >= entail_t and e > c and not clash and top_e[2].scores.get("rerank", 1.0) < SUPPORT_RELEVANCE:
+        label, item, reason = NEI, top_e, f"the passage that seems to support the claim is not really about it (p={e:.2f})"
     elif e >= entail_t and e > c and not clash:
         label, item, reason = SUPPORTED, top_e, f"evidence entails the claim (p={e:.2f})"
     elif c >= contra_t:
