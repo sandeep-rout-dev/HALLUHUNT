@@ -64,6 +64,8 @@ class ClaimLabel(BaseModel):
     evidence_url: str = ""
     evidence_quote: str = Field(default="", max_length=SNIPPET_MAX_CHARS)
     comment: str = ""
+    # True when the annotator did not pick this verdict alone. Saving it again in the tool makes it theirs.
+    revised: bool = False
 
     @model_validator(mode="after")
     def _needs_evidence(self) -> "ClaimLabel":
@@ -118,6 +120,11 @@ def _label_path(data_dir: Path, annotator: str) -> Path:
 
 def load_labels(data_dir: Path, annotator: str) -> dict[str, ClaimLabel]:
     return {r.claim_id: r for r in _read(_label_path(data_dir, annotator), ClaimLabel)}
+
+
+def own_labels(labels: dict[str, ClaimLabel]) -> dict[str, ClaimLabel]:
+    """Only the verdicts the annotator decided alone: the main score uses nothing else."""
+    return {k: v for k, v in labels.items() if not v.revised}
 
 
 def save_label(data_dir: Path, label: ClaimLabel) -> None:

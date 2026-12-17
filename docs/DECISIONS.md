@@ -37,3 +37,4 @@
 | 33 | Test answers come from local open models (Ollama) | Real, free chatbot answers; no API needed | Done |
 | 34 | Calibration and test halves are split by question group; confidence stays empty until calibrated | The same fact in two languages must not leak across halves; no invented confidence | Done |
 | 35 | Machine-made labels may only be used for calibration, never for the test half; enforced in code | An accuracy number checked by an AI is not evidence | Done |
+| 36 | Six of the first 54 test labels were corrected after a second read, before any test score was seen. Three kept their verdict and got better evidence; three verdicts changed (two to Contradicted, one to Not a claim). The annotator asked for the fixes but did not pick those three verdicts, so they are marked `revised`: the main score leaves them out, and a second score includes them | Wrong labels distort the score, but so do silent edits; showing both scores hides nothing | Done |

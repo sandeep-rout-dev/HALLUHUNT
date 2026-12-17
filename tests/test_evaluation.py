@@ -159,3 +159,11 @@ def test_long_runs_wait_for_the_internet_to_come_back():
     assert through_outages(check, pause=0) == "done"
     with pytest.raises(httpx.ConnectError):
         through_outages(lambda: (_ for _ in ()).throw(httpx.ConnectError("down")), pause=0, give_up_after=3)
+
+
+def test_revised_labels_stay_out_of_the_main_score_until_the_annotator_saves_them():
+    from halluhunt.evaluation import claimset as cs
+
+    mine = cs.ClaimLabel(claim_id="a", annotator="x", label="bad_claim")
+    changed = cs.ClaimLabel(claim_id="b", annotator="x", label="bad_claim", revised=True)
+    assert set(cs.own_labels({"a": mine, "b": changed})) == {"a"}

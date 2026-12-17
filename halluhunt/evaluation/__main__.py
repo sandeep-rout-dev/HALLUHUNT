@@ -188,11 +188,15 @@ def main(argv: list[str] | None = None) -> int:
         cal.save(args.data / "models" / "calibration.json")
     except ValueError as exc:
         print(f"no calibration yet: {exc} (minimum {MIN_LABELS})")
-    result = {"test": evaluate(test_part, labels, preds, cal)}
+    own = cs.own_labels(labels)
+    result = {"test": evaluate(test_part, own, preds, cal)}
     show("TEST half (the number to report)", result["test"])
+    if len(own) < len(labels):
+        result["test_with_revised"] = evaluate(test_part, labels, preds, cal)
+        show(f"TEST half with {len(labels) - len(own)} revised labels included", result["test_with_revised"])
     ablation = load_predictions("no_translit")
     if ablation:
-        result["test_no_translit"] = evaluate(test_part, labels, ablation, None)
+        result["test_no_translit"] = evaluate(test_part, own, ablation, None)
         show("TEST half without Hinglish handling", result["test_no_translit"])
     BUILD.mkdir(exist_ok=True)
     (BUILD / "evaluation.json").write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
