@@ -16,6 +16,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ValidationError
 
+from halluhunt.audit.run import load_picked
 from halluhunt.dataset import agreement
 from halluhunt.dataset.checks import run_checks
 from halluhunt.dataset.schema import (
@@ -72,10 +73,14 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         }
 
     @app.get("/api/groups")
-    def list_groups(category: str | None = None, status: str | None = None, q: str | None = None) -> list[dict]:
+    def list_groups(category: str | None = None, status: str | None = None, q: str | None = None,
+                    audit: bool = False) -> list[dict]:
+        chosen = set(load_picked(data / "audit")) if audit else None
         out = []
         needle = (q or "").lower()
         for g in all_groups():
+            if chosen is not None and g.id not in chosen:
+                continue
             if category and g.category.value != category:
                 continue
             if status and g.status.value != status:

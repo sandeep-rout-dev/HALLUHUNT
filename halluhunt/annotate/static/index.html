@@ -108,6 +108,7 @@
         <select id="fCategory" aria-label="Filter by category"><option value="">All categories</option></select>
         <select id="fStatus" aria-label="Filter by status"><option value="">All statuses</option></select>
       </div>
+      <label style="display:flex;gap:8px;align-items:center"><input id="fAudit" type="checkbox" style="width:auto"> Only the groups chosen for the audit</label>
       <div class="row">
         <select id="newCategory" aria-label="Category for new group"></select>
         <button class="btn" id="newBtn">+ New group</button>
@@ -231,6 +232,7 @@ async function refreshList() {
   const p = new URLSearchParams();
   if ($("#fCategory").value) p.set("category", $("#fCategory").value);
   if ($("#fStatus").value) p.set("status", $("#fStatus").value);
+  if ($("#fAudit").checked) p.set("audit", "true");
   if ($("#search").value) p.set("q", $("#search").value);
   LIST = await api("/api/groups?" + p);
   $("#listCount").textContent = `${LIST.length} groups · ${LIST.filter((g) => g.status === "verified").length} verified`;
@@ -486,7 +488,7 @@ $("#list").addEventListener("click", (e) => { const li = e.target.closest("li");
 $("#list").addEventListener("keydown", (e) => { if (e.key === "Enter") { const li = e.target.closest("li"); if (li) openGroup(li.dataset.id); } });
 $("#checksOut").addEventListener("click", (e) => { const a = e.target.closest(".gidlink"); if (a) { document.querySelector('nav [data-view="edit"]').click(); openGroup(a.dataset.id); } });
 let t; $("#search").addEventListener("input", () => { clearTimeout(t); t = setTimeout(refreshList, 200); });
-$("#fCategory").onchange = refreshList; $("#fStatus").onchange = refreshList;
+$("#fCategory").onchange = refreshList; $("#fStatus").onchange = refreshList; $("#fAudit").onchange = refreshList;
 $("#newBtn").onclick = newGroup; $("#addSource").onclick = () => { addSourceRow(); DIRTY = true; };
 $("#is_trap").onchange = syncTrap;
 $("#form").addEventListener("input", () => (DIRTY = true));
