@@ -63,6 +63,27 @@ The same frozen checker, with Hinglish left in Roman script instead of being tur
 
 Only 4 of all 107 test verdicts changed. **A difference of one claim proves nothing:** this test is too small to show whether the Hinglish step helps. Finding the right page matters more at this stage.
 
+## Attempts to improve it (none shipped)
+
+After the test, the old labelled claims (130 practice and 70 test) became development data, and five ideas were measured on them. The frozen checker gets 60% there. None beat it, so the checker is unchanged and the test score above still stands.
+
+| Idea | Right verdicts compared with the frozen checker |
+|---|---|
+| Search: prefer pages about India, pick topic pages by similarity to the question, use the question for vague claims | 3 fewer of 200 (7 better, 10 worse) |
+| The same, plus Hindi and Hinglish questions translated to English (`m2m100_418M`) | 3 fewer of 200 |
+| The same, plus claims translated to English for English passages | 4 fewer of 200 |
+| Larger or extra verdict models (`xlm-roberta-large-xnli`, `bge-m3-zeroshot-v2.0`), settings chosen with question groups held out | 1 to 3 fewer of 161 |
+| Dropping passages much less relevant than the best one | 6 to 8 fewer of 200 |
+| A local chat model (`qwen3:8b`) that reads the passages and must quote its proof | 3 fewer of 60, at about 30 seconds a claim |
+
+Most of these gaps are small enough to be chance, so the honest reading is "no gain shown", not "proven worse".
+
+What was learned:
+
+- **The verdict step is a bottleneck too.** In many mistakes the right passage had been found and was misread. "Mid Day Meal scheme ka naya naam PM POSHAN" was called contradicted by a page saying exactly that.
+- **Some correct "contradicted" verdicts are lucky.** With the new search, requiring an on-topic passage before contradicting cut the false claims caught from 46% to 32%.
+- **The reranker score is not proof of good evidence.** A passage can be on topic without containing the answer.
+
 ## Next
 
-Fixes for the mistakes above need a **new** set of test claims. Once the checker changes because of these results, this half can no longer give a fair score.
+A new version of the checker needs a **new** set of test claims, because this half has now been studied. The most promising step not tried is a stronger chat model as the verdict step, which needs a GPU or a paid API.

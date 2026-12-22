@@ -111,6 +111,8 @@ The checker reads a chatbot's answer and gives a verdict for every claim, with t
 
 **Bonus: did your Hinglish step help?** I can't show that it did. With it, 7 of 15 Hinglish claims were right; without it, 6. One claim is noise, so I don't claim a benefit.
 
+**Bonus: tell me about something that didn't work.** I expected better search to fix most mistakes, because 20 of 31 had no relevant passage. I tried five ideas, including two larger models and a local chat model as the judge, and measured each on 200 labelled claims. None beat the original, so I shipped none of them. Reading the mistakes one by one taught me more than the scores: often the right passage was there and the small verdict model misread it. I should have read them before building anything.
+
 ### Trade-offs rejected
 - **A large model as the judge:** probably more accurate, but it costs money, is hard to explain, and can hallucinate too.
 - **The setting with the best practice score:** it didn't hold up on held-out groups and needed two models.
