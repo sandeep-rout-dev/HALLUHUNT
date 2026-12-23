@@ -108,6 +108,7 @@
         <select id="fCategory" aria-label="Filter by category"><option value="">All categories</option></select>
         <select id="fStatus" aria-label="Filter by status"><option value="">All statuses</option></select>
       </div>
+      <label style="display:flex;gap:8px;align-items:center"><input id="fAudit" type="checkbox" style="width:auto"> Only the groups chosen for the audit</label>
       <div class="row">
         <select id="newCategory" aria-label="Category for new group"></select>
         <button class="btn" id="newBtn">+ New group</button>
@@ -183,14 +184,16 @@
 </section>
 
 <section id="claims" class="view" aria-label="Label claims">
-  <p style="color:var(--muted);margin:0">Is the highlighted claim true? Check it on Wikipedia or an official site, not from memory. Judge only the claim, not the whole answer.</p>
+  <p style="color:var(--muted);margin:0">Is the highlighted claim true? Open a source, read it and decide yourself: never let a chatbot pick the label. Judge only the claim, not the whole answer.</p>
   <div id="claimsOut"></div>
 </section>
 
 <script>
 const $ = (s) => document.querySelector(s);
 const api = async (path, opts = {}) => {
-  const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+  let res;
+  try { res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts }); }
+  catch { throw Object.assign(new Error("offline"), { status: 0, body: { detail: "The annotation tool has stopped. Start it again in the terminal, then press F5. Labels you saved are safe." } }); }
   const body = res.status === 204 ? null : await res.json();
   if (!res.ok) throw Object.assign(new Error("request failed"), { status: res.status, body });
   return body;
@@ -229,6 +232,7 @@ async function refreshList() {
   const p = new URLSearchParams();
   if ($("#fCategory").value) p.set("category", $("#fCategory").value);
   if ($("#fStatus").value) p.set("status", $("#fStatus").value);
+  if ($("#fAudit").checked) p.set("audit", "true");
   if ($("#search").value) p.set("q", $("#search").value);
   LIST = await api("/api/groups?" + p);
   $("#listCount").textContent = `${LIST.length} groups · ${LIST.filter((g) => g.status === "verified").length} verified`;
@@ -429,12 +433,12 @@ async function loadClaims() {
   CI = Math.max(0, CLAIMS.findIndex((c) => !c.label)); renderClaim();
 }
 function renderClaim() {
-  const c = CLAIMS[CI], l = c.label || {}, done = CLAIMS.filter((x) => x.label).length, hl = c.lang === "hi" ? ' lang="hi"' : "";
+  const c = CLAIMS[CI], l = c.label || {}, test = CLAIMS.filter((x) => x.test), done = test.filter((x) => x.label).length, hl = c.lang === "hi" ? ' lang="hi"' : "";
   PICK = l.label || null;
   const wiki = (w) => `https://${w}.wikipedia.org/w/index.php?search=${encodeURIComponent(c.text)}`;
   const links = [...c.sources.map((s) => [s.url, s.title]), [wiki("en"), "Search English Wikipedia"], [wiki("hi"), "Search Hindi Wikipedia"]];
-  $("#claimsOut").innerHTML = `<div class="card">
-    <div style="display:flex;justify-content:space-between;margin-bottom:12px"><b>${c.id}</b><span style="color:var(--muted)">${CI + 1} / ${CLAIMS.length} · ${done} labelled</span></div>
+  $("#claimsOut").innerHTML = `${done === test.length ? `<div class="card" style="margin-bottom:14px">All test claims are labelled. Thank you! Anything after this is optional practice.</div>` : ""}<div class="card">
+    <div style="display:flex;justify-content:space-between;margin-bottom:12px"><b>${c.id}</b><span style="color:var(--muted)">Claim <input id="cGoto" type="number" min="1" max="${CLAIMS.length}" value="${CI + 1}" aria-label="Go to claim number" style="width:70px;padding:3px 6px"> / ${test.length} · ${done} labelled${c.test ? "" : " · practice claim (optional)"}</span></div>
     <div class="qrow"><b>Question</b><div${hl}>${esc(c.question)}</div>
       <b>Answer</b><div${hl}>${esc(c.answer.slice(0, c.start))}<mark>${esc(c.answer.slice(c.start, c.end))}</mark>${esc(c.answer.slice(c.end))}</div>
       <b>Claim</b><div${hl}><strong>${esc(c.text)}</strong></div>
@@ -453,6 +457,7 @@ function renderClaim() {
     </div></div>`;
   document.querySelectorAll(".choice").forEach((b) => (b.onclick = () => pickClaim(b.dataset.v)));
   $("#cPrev").onclick = () => { CI--; renderClaim(); };
+  $("#cGoto").onchange = (e) => { CI = Math.min(CLAIMS.length, Math.max(1, Number(e.target.value) || 1)) - 1; renderClaim(); };
   $("#cSkip").onclick = () => { CI++; renderClaim(); };
   $("#cSave").onclick = saveClaim;
 }
@@ -463,7 +468,10 @@ async function saveClaim() {
   const body = { label: PICK, evidence_url: $("#cUrl").value.trim(), evidence_quote: $("#cQuote").value.trim(), comment: $("#cNote").value.trim() };
   try {
     c.label = await api(`/api/claims/${encodeURIComponent(who)}/${c.id}`, { method: "PUT", body: JSON.stringify(body) });
-    if (CI < CLAIMS.length - 1) CI++;
+    // Go to the next claim that still needs a label; wrap round to ones skipped earlier.
+    const open = (x) => !x.label, after = CLAIMS.findIndex((x, i) => i > CI && open(x));
+    const next = after >= 0 && CLAIMS[after].test ? after : CLAIMS.findIndex(open);
+    CI = next >= 0 ? next : Math.min(CI + 1, CLAIMS.length - 1);
     renderClaim();
   } catch (e) { const d = e.body?.detail; $("#cMsg").textContent = Array.isArray(d) ? d.map((x) => x.message).join("; ") : d || "Could not save."; }
 }
@@ -480,7 +488,7 @@ $("#list").addEventListener("click", (e) => { const li = e.target.closest("li");
 $("#list").addEventListener("keydown", (e) => { if (e.key === "Enter") { const li = e.target.closest("li"); if (li) openGroup(li.dataset.id); } });
 $("#checksOut").addEventListener("click", (e) => { const a = e.target.closest(".gidlink"); if (a) { document.querySelector('nav [data-view="edit"]').click(); openGroup(a.dataset.id); } });
 let t; $("#search").addEventListener("input", () => { clearTimeout(t); t = setTimeout(refreshList, 200); });
-$("#fCategory").onchange = refreshList; $("#fStatus").onchange = refreshList;
+$("#fCategory").onchange = refreshList; $("#fStatus").onchange = refreshList; $("#fAudit").onchange = refreshList;
 $("#newBtn").onclick = newGroup; $("#addSource").onclick = () => { addSourceRow(); DIRTY = true; };
 $("#is_trap").onchange = syncTrap;
 $("#form").addEventListener("input", () => (DIRTY = true));

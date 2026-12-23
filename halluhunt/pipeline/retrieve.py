@@ -61,7 +61,7 @@ def build_queries(claim_text: str, devanagari: str | None = None) -> list[tuple[
     latin = [w for w in content_words(claim_text) if w[0].isascii()]
     deva = [w for w in content_words(devanagari or claim_text) if not w[0].isascii()]
     queries: list[tuple[str, str]] = []
-    if latin:
+    if any(w[0].isalpha() for w in latin):  # "30 दिनों" must not search English Wikipedia for "30"
         queries.append(("en", " ".join(latin[:10])))
     if lang in ("hi", "hinglish") and (deva or latin):
         queries.append(("hi", " ".join((deva + latin)[:10])))
@@ -261,23 +261,61 @@ class Retriever:
         """Does Wikipedia (English or Hindi) contain this exact name anywhere?"""
         return any(self.wiki.search(f'"{name}"', lang, 1) for lang in ("en", "hi"))
 
-    def candidates(self, claim_text: str, devanagari: str | None = None) -> list[Passage]:
+    def context(self, question: str, answer: str) -> list[tuple[str, str]]:
+        """[(lang, article)] that a whole answer is about, found from its question and first sentence.
+
+        "The tournament took place in October 2023" says nothing on its own; next to "Which cities hosted the
+        2023 Hockey World Cup?" it does. Hindi articles bring their English version along, which is usually
+        longer; the models compare across languages."""
+        from .claims import split_sentences
+
+        first = next((s.text for s in split_sentences(answer)), "")
+        pages: list[tuple[str, str]] = []
+        for text in filter(None, (question, first)):
+            for lang, query in build_queries(text):
+                found = self.wiki.first_existing(subject_candidates(text), lang)
+                pages += [(lang, t) for t in ([found[1]] if found else []) + self.search(query, lang)[:2]]
+        for lang, title in list(dict.fromkeys(pages)):
+            english = self.wiki.counterpart(title, "hi", "en") if lang == "hi" else None
+            if english:
+                pages.append(("en", english))
+        return list(dict.fromkeys(pages))[:8]
+
+    def _passages(self, title: str, lang: str, about_subject: bool) -> list[Passage]:
+        url = self.wiki.url(title, lang)
+        return [Passage(p, found, lang, url, about_subject=about_subject)
+                for found, text in self.wiki.extracts([title], lang).items() for p in split_passages(text)]
+
+    def candidates(self, claim_text: str, devanagari: str | None = None,
+                   context: list[tuple[str, str]] | None = None) -> list[Passage]:
+        from .claims import topic_of
+
         seen: set[tuple[str, str]] = set()
         passages: list[Passage] = []
+        for lang, title in context or []:
+            seen.add((lang, title))
+            passages += self._passages(title, lang, about_subject=False)
         for lang, query in build_queries(claim_text, devanagari):
             found = self.wiki.first_existing(
                 subject_candidates(devanagari if lang == "hi" and devanagari else claim_text), lang)
             subject = found[1] if found else None
-            batch: list[Passage] = []
+            if subject and (lang, subject) in seen:  # already read as context: it is the claim's own article
+                for p in passages:
+                    p.about_subject = p.about_subject or (p.lang, p.title) == (lang, subject)
+            name = topic_of(claim_text)
+            must_mention = found or ((name,) if name else None)
+            if context and not must_mention:
+                continue  # "The tournament took place in ...": only the answer's own articles can help
             titles = [t for t in dict.fromkeys(([subject] if subject else []) + self.search(query, lang))
                       if (lang, t) not in seen]
-            seen.update((lang, t) for t in titles)
-            for title, text in self.wiki.extracts(titles, lang).items():
-                url = self.wiki.url(title, lang)
-                batch += [Passage(p, title, lang, url, about_subject=title == subject) for p in split_passages(text)]
-            passages += [p for p in batch if not found or p.about_subject or mentions(p.text, found)]
+            for title in titles:
+                seen.add((lang, title))
+                batch = self._passages(title, lang, about_subject=title == subject)
+                strict = must_mention if context else found
+                passages += [p for p in batch if not strict or p.about_subject or mentions(p.text, strict)]
         return passages
 
-    def __call__(self, claim_text: str, devanagari: str | None = None, top_k: int = 3) -> list[Passage]:
+    def __call__(self, claim_text: str, devanagari: str | None = None, top_k: int = 3,
+                 context: list[tuple[str, str]] | None = None) -> list[Passage]:
         queries = [claim_text] + ([devanagari] if devanagari and devanagari != claim_text else [])
-        return rank_passages(queries, self.candidates(claim_text, devanagari), top_k=top_k, **self.rank_opts)
+        return rank_passages(queries, self.candidates(claim_text, devanagari, context), top_k=top_k, **self.rank_opts)

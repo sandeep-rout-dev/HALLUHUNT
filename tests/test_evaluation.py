@@ -73,12 +73,19 @@ def test_claims_keep_spans_and_one_split_per_group():
     assert 70 < splits.count("test") < 130
 
 
-def test_labelling_order_mixes_answers_but_keeps_each_together():
+def test_labelling_order_puts_test_claims_first_and_keeps_answers_together():
     answers = [answer(id=f"history-{i:03d}-en", group_id=f"history-{i:03d}") for i in range(20)]
     order = cs.labelling_order(cs.build_claims(answers))
-    ids = [c.answer_id for c in order]
-    assert ids != sorted(ids) and len(order) == 40
-    assert all(ids[i] == ids[i + 1] and order[i].start < order[i + 1].start for i in range(0, 40, 2))
+    splits = [c.split for c in order]
+    assert splits == sorted(splits, reverse=True) and len(set(splits)) == 2
+    ids = [c.answer_id for c in order if c.split == "test"]
+    assert ids != sorted(ids) and all(order[i].answer_id == order[i + 1].answer_id for i in range(0, 40, 2))
+
+
+def test_an_ai_s_labels_can_never_be_the_test_truth(tmp_path, capsys):
+    from halluhunt.evaluation.__main__ import main
+    assert main(["--data", str(tmp_path), "report", "ChatGPT"]) == 1
+    assert "must be labelled by a person" in capsys.readouterr().out
 
 
 def test_labels_need_evidence():
@@ -86,6 +93,9 @@ def test_labels_need_evidence():
         cs.ClaimLabel(claim_id="x", annotator="a", label=S)
     with pytest.raises(ValueError, match="quote"):
         cs.ClaimLabel(claim_id="x", annotator="a", label=C, evidence_url="https://x.org")
+    with pytest.raises(ValueError, match="broken"):
+        cs.ClaimLabel(claim_id="x", annotator="a", label=S, evidence_quote="q", evidence_url="https://eTajn.wikipedia.org/wiki/")
+    assert cs.ClaimLabel(claim_id="x", annotator="a", label=S, evidence_quote="q", evidence_url="https://hi.wikipedia.org/wiki/गोवा")
     assert cs.ClaimLabel(claim_id="x", annotator="a", label=N)
 
 
@@ -149,3 +159,11 @@ def test_long_runs_wait_for_the_internet_to_come_back():
     assert through_outages(check, pause=0) == "done"
     with pytest.raises(httpx.ConnectError):
         through_outages(lambda: (_ for _ in ()).throw(httpx.ConnectError("down")), pause=0, give_up_after=3)
+
+
+def test_revised_labels_stay_out_of_the_main_score_until_the_annotator_saves_them():
+    from halluhunt.evaluation import claimset as cs
+
+    mine = cs.ClaimLabel(claim_id="a", annotator="x", label="bad_claim")
+    changed = cs.ClaimLabel(claim_id="b", annotator="x", label="bad_claim", revised=True)
+    assert set(cs.own_labels({"a": mine, "b": changed})) == {"a"}

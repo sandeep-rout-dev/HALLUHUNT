@@ -67,3 +67,11 @@ def test_unknown_scheme_is_flagged_but_not_called_false(checker):
     c = checker.check("The Yuva Chandra Pension Yojana was launched by the government.").claims[0]
     assert c.verdict["label"] == "not_enough_evidence" and c.mistake == "invented_entity"
     assert "Yuva Chandra Pension Yojana" in c.explanation["text"]
+
+
+def test_names_run_together_are_not_called_unknown(checker):
+    class P:
+        about_subject = False
+        text = "The 2023 Hockey World Cup was held in Odisha."
+
+    assert checker._unknown_name("2023 Hockey World Cup Odisha ke Bhubaneswar mein hua tha.", [P]) is None

@@ -46,7 +46,9 @@ answer text
 
    *Finding on the way:* left to themselves, the two models answered only 7 of 32 Hinglish questions in Hinglish (17 in Hindi script, 8 in English). Asked explicitly to reply in Hinglish, they managed 22 of 32. Results are therefore reported by the language each claim is *written* in.
 2. **Claims.** The answers are split into 280 claims automatically (98 English, 105 Hindi, 77 Hinglish). Each question group goes entirely into the calibration half or the test half, so no fact appears in both.
-3. **Labels.** People label each claim in the annotation tool without seeing the checker's verdict or the chatbot's name ([guide](CLAIM_LABELLING.md)). A second person labels about 50 for Cohen's kappa.
+3. **Labels.** People label the test half in the annotation tool without seeing the checker's verdict or the chatbot's name ([guide](CLAIM_LABELLING.md)). A second person labels about 40 for Cohen's kappa. The calibration half may use machine labels, kept in separate files.
+
+   *Change on 17 Dec 2026, before any accuracy was computed:* the first 49 labels were a mix: most were made by a person and some were chosen by ChatGPT, without a record of which. To be safe, every question they touched was moved to the calibration half (67 claims), leaving 107 test claims from 13 questions that no AI has labelled. The report refuses machine labels for the test half.
 4. **Calibration.** Logistic regression on four scores turns them into a confidence, fitted on the calibration half only. Until then `confidence` is empty: the checker never shows a made-up number.
 5. **Report.** Precision, recall and F1 per verdict and language with 95% intervals, calibration error, how often a false claim is called supported, and an ablation without Hinglish handling.
 
@@ -89,7 +91,9 @@ This is a smoke test, **not an evaluation**: the sample is tiny and the claims a
 What changed, and why:
 - **Subject article.** The longest opening of the claim that is a real Wikipedia title ("Taj Mahal Akbar ne..." -> "Taj Mahal") is always read. It needs no capital letters, so it works in Devanagari.
 - **Evidence must name the subject.** A page about Akbar's own tomb had "supported" the claim that Akbar built the Taj Mahal.
-- **Whole passages, not sentences,** and `mDeBERTa-v3-base-mnli-xnli` instead of the 2mil7 version: 11/13 vs 9/13 on the same evidence.
+- **Whole passages, not sentences:** a single sentence often loses its subject ("It was built ...").
+- **`mDeBERTa-v3-base-xnli-multilingual-nli-2mil7`,** chosen on 130 labelled practice claims. It replaced the `mnli-xnli` version, which had won an early test of only 13 claims.
+- **Supporting needs more proof than contradicting** (0.8 vs 0.5), and the passage must be about the claim (reranker score of at least 0.2). Otherwise the answer is Not enough evidence.
 - **Conflicting evidence** (support and contradiction both strong) trusts the subject's article, otherwise gives Not enough evidence.
 - **Network retries.** One dropped connection used to crash the whole check.
 
@@ -113,3 +117,7 @@ No false claim was marked supported. Same warning as in 2d: a smoke test on shor
 - **Evidence**: reference lists are skipped, the most relevant of several equally strong passages is quoted, and numbers are compared only when they count the same thing.
 
 Known misses: evidence that "disagrees" with a true claim (Konark in Odisha, Plassey in 1757), Goa 1961 in Hindi, Chilika Lake in Bihar in Hinglish. The contradiction score fires too easily; step 2f calibrates it on labelled data instead of hand-tuning it here.
+
+## Step 2f result: evaluation
+
+Settings and confidence were fitted on 130 practice claims, then the frozen checker was scored once on 70 hand-labelled test claims: 56% accuracy, "supported" right 26 of 27 times. Most mistakes come from not finding the right passage. See `docs/EVALUATION.md`.

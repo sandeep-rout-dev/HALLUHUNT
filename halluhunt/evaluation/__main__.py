@@ -55,7 +55,7 @@ def through_outages(check, pause: float = 30, give_up_after: float = 3 * 3600):
             waited += pause or 1
 
 
-def predict(claims: list[cs.ClaimItem], variant: str, checker) -> None:
+def predict(claims: list[cs.ClaimItem], answers: dict[str, cs.Answer], variant: str, checker) -> None:
     done = load_predictions(variant)
     BUILD.mkdir(exist_ok=True)
     with predictions_path(variant).open("a", encoding="utf-8", newline="\n") as fh:
@@ -63,7 +63,8 @@ def predict(claims: list[cs.ClaimItem], variant: str, checker) -> None:
             # The claim's text is stored too: if the claims are rebuilt, stale predictions are redone.
             if c.id in done and done[c.id]["text"] == c.text:
                 continue
-            verdict, mistake = through_outages(lambda: checker.check_claim(c.text))
+            verdict, mistake = through_outages(
+                lambda: checker.check_claim(c.text, answers[c.answer_id].question, answers[c.answer_id].answer))
             verdict.pop("all_scores", None)
             fh.write(json.dumps({"id": c.id, "text": c.text, "verdict": verdict, "mistake": mistake}, ensure_ascii=False) + "\n")
             fh.flush()
@@ -83,11 +84,10 @@ def evaluate(claims: list[cs.ClaimItem], labels: dict[str, cs.ClaimLabel], preds
         if sub:
             out["by_language"][lang] = prf([g for g, _ in sub], [p for _, p in sub])
     if cal:
-        probs = [cal.probabilities(v) for _, _, v in rows]
-        best = [max(p, key=p.get) for p in probs]
-        conf = [max(p.values()) for p in probs]
-        right = [b == g for b, g in zip(best, gold)]
-        out["calibrated"] = {"overall": prf(gold, best), "ece": ece(conf, right), "reliability": reliability(conf, right)}
+        # The confidence of the verdict users see, not of whatever class the calibrator would prefer.
+        conf = [cal.probabilities(v)[v["label"]] for _, _, v in rows]
+        right = [p == g for p, g in zip(pred, gold)]
+        out["confidence"] = {"ece": ece(conf, right), "reliability": reliability(conf, right)}
     return out
 
 
@@ -103,9 +103,8 @@ def show(title: str, r: dict) -> None:
         print(f"   false claims called supported: {o['false_called_supported']:.0%}")
     for lang, m in r["by_language"].items():
         print(f"   {lang:9} macro F1 {m['macro_f1']:.2f}  accuracy {m['accuracy']:.0%}  (n={m['n']})")
-    if "calibrated" in r:
-        k = r["calibrated"]
-        print(f"   calibrated: macro F1 {k['overall']['macro_f1']:.2f}, calibration error {k['ece']:.3f}")
+    if "confidence" in r:
+        print(f"   confidence is off by {r['confidence']['ece']:.0%} on average")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -120,8 +119,11 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("progress")
     p = sub.add_parser("predict")
     p.add_argument("--no-translit", action="store_true", help="ablation: leave Hinglish as it is")
+    p.add_argument("--half", choices=["calibration", "test", "both"], default="both",
+                   help="while improving the checker, look at the calibration half only")
     p = sub.add_parser("report")
-    p.add_argument("annotator")
+    p.add_argument("annotator", help="the person whose labels count as the truth for the test half")
+    p.add_argument("--practice", nargs="*", default=[], help="label files for calibration, later ones win")
     p = sub.add_parser("agreement")
     p.add_argument("a")
     p.add_argument("b")
@@ -153,7 +155,9 @@ def main(argv: list[str] | None = None) -> int:
         from halluhunt.pipeline.translit import Identity
 
         checker = Checker(transliterator=Identity()) if args.no_translit else Checker()
-        predict(claims, "no_translit" if args.no_translit else "full", checker)
+        claims = [c for c in claims if args.half in ("both", c.split)]
+        answers = {a.id: a for a in cs.load_answers(args.data)}
+        predict(claims, answers, "no_translit" if args.no_translit else "full", checker)
         return 0
     if args.cmd == "agreement":
         a, b = cs.load_labels(args.data, args.a), cs.load_labels(args.data, args.b)
@@ -167,20 +171,30 @@ def main(argv: list[str] | None = None) -> int:
         print("disagreements:", ", ".join(i for i, p, q in zip(both, x, y) if p != q) or "none")
         return 0
 
+    if cs._safe(args.annotator) in cs.MACHINE:
+        print("refusing: the test half must be labelled by a person, not by an AI")
+        return 1
     labels, preds = cs.load_labels(args.data, args.annotator), load_predictions("full")
+    practice: dict[str, cs.ClaimLabel] = {}
+    for name in [*args.practice, args.annotator]:
+        practice |= cs.load_labels(args.data, name)
     cal_part, test_part = ([c for c in claims if c.split == s] for s in ("calibration", "test"))
-    usable = [c for c in cal_part if c.id in labels and c.id in preds and labels[c.id].label != "bad_claim"]
+    usable = [c for c in cal_part if c.id in practice and c.id in preds and practice[c.id].label != "bad_claim"]
     cal = None
     try:
-        cal = fit([preds[c.id]["verdict"] for c in usable], [labels[c.id].label for c in usable])
+        cal = fit([preds[c.id]["verdict"] for c in usable], [practice[c.id].label for c in usable])
         cal.save(args.data / "models" / "calibration.json")
     except ValueError as exc:
         print(f"no calibration yet: {exc} (minimum {MIN_LABELS})")
-    result = {"test": evaluate(test_part, labels, preds, cal)}
+    own = cs.own_labels(labels)
+    result = {"test": evaluate(test_part, own, preds, cal)}
     show("TEST half (the number to report)", result["test"])
+    if len(own) < len(labels):
+        result["test_with_revised"] = evaluate(test_part, labels, preds, cal)
+        show(f"TEST half with {len(labels) - len(own)} revised labels included", result["test_with_revised"])
     ablation = load_predictions("no_translit")
     if ablation:
-        result["test_no_translit"] = evaluate(test_part, labels, ablation, None)
+        result["test_no_translit"] = evaluate(test_part, own, ablation, None)
         show("TEST half without Hinglish handling", result["test_no_translit"])
     BUILD.mkdir(exist_ok=True)
     (BUILD / "evaluation.json").write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")

@@ -2,7 +2,16 @@
 
 HalluHunt hunts down hallucinations in what AI chatbots tell you about India, claim by claim, in English, Hindi and Hinglish, and shows the evidence.
 
-**Status:** Phase 2 (checker pipeline): steps 2a-2e work end to end; 2f (evaluation) is in progress. Phase 1's questions still need human verification. See `docs/` for research, decisions, guidelines and learning notes.
+**Status:** Phase 2 (checker) works end to end and has had its first evaluation. Phase 3 (comparing chatbots) has its tools ready and waits for 50 question groups to be verified by a person; see [docs/AUDIT.md](docs/AUDIT.md). See `docs/` for research, decisions, guidelines and learning notes.
+
+## How good is the checker?
+
+First test on 70 hand-labelled claims from two small local chatbots (details and limits in [docs/EVALUATION.md](docs/EVALUATION.md)):
+
+- When it says **supported**, it was right 26 of 27 times. It approved 1 of 18 false claims.
+- Overall accuracy is **56%** (95% interval 44-68%), macro F1 0.49. It often says "not enough evidence" when evidence exists, and its "contradicted" verdicts are right only 9 of 16 times.
+
+It is a careful early version, not a finished fact-checker.
 
 ## Setup
 
@@ -23,6 +32,12 @@ for c in Checker().check("Taj Mahal Akbar ne banwaya tha.").claims:
 ```
 
 `python scripts/live_test.py` runs 28 claims with known answers (about 8 minutes on CPU).
+
+## Compare chatbots
+
+```bash
+python -m halluhunt.audit status        # steps, rules and limits: docs/AUDIT.md
+```
 
 ## Dataset tools
 
